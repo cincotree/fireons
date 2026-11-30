@@ -537,8 +537,7 @@ async def get_networth_history(
         user_id=current_user.id,
         as_of_date=baseline_date,
     )
-    # account_id -> (converted_amount_in_target_currency, account_type)
-    account_latest: dict[str, tuple[Decimal, AccountType]] = {}
+    account_latest: dict[str, tuple[Decimal, AccountType, str]] = {}
     accounts_with_missing_rates: set[str] = set()
     for b in baseline_balances:
         # Only include balance in the account's native currency (matches /accounts logic)
@@ -553,7 +552,13 @@ async def get_networth_history(
         if not conversion.rate_available:
             accounts_with_missing_rates.add(b.account_id)
             continue
-        account_latest[b.account_id] = (conversion.amount, b.account.account_type)
+        account_latest[b.account_id] = (
+            conversion.amount,
+            b.account.account_type,
+            _category_key(b.account.name, b.account.account_type),
+        )
+
+    baseline = _snapshot(baseline_date.isoformat(), account_latest) if account_latest else None
 
     # All balance entries within the requested range (no currency filter)
     balances = await balance_repo.get_history(
@@ -587,26 +592,45 @@ async def get_networth_history(
                 accounts_with_missing_rates.add(b.account_id)
                 account_latest.pop(b.account_id, None)
                 continue
-            account_latest[b.account_id] = (conversion.amount, b.account.account_type)
+            account_latest[b.account_id] = (
+                conversion.amount,
+                b.account.account_type,
+                _category_key(b.account.name, b.account.account_type),
+            )
 
-        total_assets = Decimal(0)
-        total_liabilities = Decimal(0)
-        for amount, account_type in account_latest.values():
-            if account_type == AccountType.ASSETS:
-                total_assets += amount
-            elif account_type == AccountType.LIABILITIES:
-                total_liabilities += amount
-
-        result.append({
-            "date": date_str,
-            "total_assets": float(total_assets),
-            "total_liabilities": float(total_liabilities),
-            "net_worth": float(total_assets - total_liabilities),
-        })
+        result.append(_snapshot(date_str, account_latest))
 
     return {
         "data": result,
+        "baseline": baseline,
         "accounts_with_missing_rates": sorted(accounts_with_missing_rates),
+    }
+
+
+def _category_key(account_name: str, account_type: AccountType) -> str:
+    parts = account_name.split(":")
+    category = parts[1] if len(parts) > 1 else "Other"
+    return f"{account_type.value}:{category}"
+
+
+def _snapshot(date_str: str, account_latest: dict[str, tuple[Decimal, AccountType, str]]) -> dict:
+    total_assets = Decimal(0)
+    total_liabilities = Decimal(0)
+    categories: dict[str, Decimal] = {}
+    for amount, account_type, category_key in account_latest.values():
+        if account_type == AccountType.ASSETS:
+            total_assets += amount
+        elif account_type == AccountType.LIABILITIES:
+            total_liabilities += amount
+        else:
+            continue
+        categories[category_key] = categories.get(category_key, Decimal(0)) + amount
+    return {
+        "date": date_str,
+        "total_assets": float(total_assets),
+        "total_liabilities": float(total_liabilities),
+        "net_worth": float(total_assets - total_liabilities),
+        "categories": {key: float(value) for key, value in sorted(categories.items())},
     }
 
 

@@ -90,6 +90,26 @@ npm run dev
 
 Visit localhost:3000
 
+**Demo net worth data (local development only)**
+
+Sign-in needs Google or Reddit keys, so a fresh local setup has no account with data to look at. With the backend running against your local database, run from the repository root:
+
+```bash
+make seed-networth
+```
+
+This creates a new user named `DemoInvestor<hex>` with 14 accounts in rupees (mutual funds, EPF, stocks, fixed deposits, bank accounts, a home loan and a credit card) and three years of monthly balances, records their consent to net worth processing, and prints a sign-in link valid for 30 minutes. Open the link to land on the net worth page as that user. Each run creates another user.
+
+To add the same demo accounts to a user who already exists, for example the one you signed in with through Google, pass their username (shown in the app header; case does not matter):
+
+```bash
+make seed-networth USERNAME=VividBadger8087
+```
+
+If that user has not agreed to the net worth notice yet, the task records their consent. It refuses to add the accounts twice and stops with a message if no user has that username.
+
+The task only runs against a local database: it stops when `APP_ENV` is set or when `DATABASE_URL` points to any host other than `localhost`, `127.0.0.1` or the Docker Compose `postgres` service. Demo users are ordinary users. To clear the demo accounts, sign in as that user and withdraw consent on the Privacy page, which erases their net worth data.
+
 Build and run using Docker:
 ```bash
 docker build -t fireons/frontend .

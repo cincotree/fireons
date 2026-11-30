@@ -3,7 +3,9 @@
 import { FormEvent, useState } from "react";
 import { RequireAuth } from "@/components/RequireAuth";
 import Glyph from "@/components/Glyph";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { SIGNED_IN_HOME } from "@/hooks/useRedirectIfSignedIn";
 import { authFetch, getBaseHttpUrl } from "@/utils/api";
 
 const SAVE_FAILED = "Could not save your username. Please try again.";
@@ -12,6 +14,7 @@ type Notice = { ok: boolean; text: string };
 
 function Profile() {
   const { user, updateUser } = useAuth();
+  const router = useRouter();
   const [username, setUsername] = useState(user?.username ?? "");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,8 +43,7 @@ function Profile() {
       const body = await response.json().catch(() => null);
       if (response.ok) {
         updateUser(body);
-        setUsername(body.username);
-        setNotice({ ok: true, text: "Username saved." });
+        router.push(SIGNED_IN_HOME);
       } else {
         setNotice({ ok: false, text: typeof body?.detail === "string" ? body.detail : SAVE_FAILED });
       }

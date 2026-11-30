@@ -41,3 +41,19 @@ body {
     opacity: 1;
   }
 }
+
+@keyframes fj-flash {
+  0%,
+  30% {
+    background-color: rgba(242, 161, 20, 0.22);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fj-flash {
+    animation: fj-flash 1.6s ease-out;
+  }
+}

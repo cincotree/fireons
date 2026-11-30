@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import AuthCard from "@/components/AuthCard";
 import { OAuthButtons, oauthErrorMessage, useAuthProviders } from "@/components/OAuthButtons";
+import { useRedirectIfSignedIn } from "@/hooks/useRedirectIfSignedIn";
 
 export default function LoginPage() {
   const [error, setError] = useState("");
   const providers = useAuthProviders();
+  useRedirectIfSignedIn();
 
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get("error");

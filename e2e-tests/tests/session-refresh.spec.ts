@@ -9,7 +9,7 @@ test.describe('Sliding session refresh', () => {
   test('a token close to expiry is swapped for a fresh one while the user is active', async ({ page }) => {
     const original = await signIn(page, 'refreshdue', true, 300);
     await page.goto('/networth');
-    await expect(page.getByRole('button', { name: 'Add Account' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your net worth', exact: true })).toBeVisible();
 
     await expect.poll(async () => (await storedToken(page)) !== original).toBe(true);
 
@@ -27,7 +27,7 @@ test.describe('Sliding session refresh', () => {
     });
     const original = await signIn(page, 'refreshfresh');
     await page.goto('/networth');
-    await expect(page.getByRole('button', { name: 'Add Account' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your net worth', exact: true })).toBeVisible();
     await page.mouse.click(5, 5);
 
     expect(await storedToken(page)).toBe(original);
@@ -40,7 +40,7 @@ test.describe('Sliding session refresh', () => {
     );
     const original = await signIn(page, 'refreshfail', true, 300);
     await page.goto('/networth');
-    await expect(page.getByRole('button', { name: 'Add Account' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your net worth', exact: true })).toBeVisible();
     await page.mouse.click(5, 5);
 
     expect(await storedToken(page)).toBe(original);
