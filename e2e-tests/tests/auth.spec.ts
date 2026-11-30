@@ -75,14 +75,14 @@ test.describe('Authentication Feature - Critical User Journeys', () => {
   test('a server error while rechecking the session keeps the user signed in', async ({ page }) => {
     await signIn(page, 'idleerror');
     await page.goto('/networth');
-    await expect(page.getByRole('button', { name: 'Add Account' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your net worth', exact: true })).toBeVisible();
     await page.route('**/api/auth/me', (route) => route.fulfill({ status: 500, body: '{}' }));
 
     const checked = page.waitForResponse('**/api/auth/me');
     await returnToTab(page);
     await checked;
 
-    await expect(page.getByRole('button', { name: 'Add Account' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your net worth', exact: true })).toBeVisible();
     await expect(page).toHaveURL(/\/networth\/?$/);
     expect(await page.evaluate(() => window.localStorage.getItem('token'))).not.toBeNull();
   });
@@ -97,7 +97,7 @@ test.describe('Authentication Feature - Critical User Journeys', () => {
     await page.unroute('**/api/auth/me');
     await page.goto('/networth');
 
-    await expect(page.getByRole('button', { name: 'Add Account' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your net worth', exact: true })).toBeVisible();
   });
 
   test('the login page has no username or password fields', async ({ page }) => {

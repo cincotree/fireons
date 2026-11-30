@@ -98,8 +98,9 @@ export function NetWorthChart({
 
   const ticks: { x: number; label: string | null }[] = [];
   if (W > 0) {
-    const every = range === "3M" ? 1 : range === "1Y" ? 2 : W < 760 ? 6 : 4;
-    const edge = Math.min(110, W * 0.22);
+    const narrow = W < 520;
+    const every = range === "3M" ? 1 : range === "1Y" ? (narrow ? 4 : 2) : narrow ? 12 : W < 760 ? 6 : 4;
+    const edge = 105;
     const cursor = new Date(start.getFullYear(), start.getMonth() + 1, 1);
     while (cursor.getTime() < t1) {
       const tx = x(cursor);

@@ -18,7 +18,7 @@ test.describe('Admin jobs', () => {
   test('a signed in regular user has no admin access and sees no admin link', async ({ page }) => {
     await signIn(page, 'plainjobs');
     await page.goto('/networth');
-    await expect(page.getByRole('button', { name: 'Add Account' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your net worth', exact: true })).toBeVisible();
 
     await expect(page.getByRole('link', { name: /jobs/i })).toHaveCount(0);
     await page.goto('/admin/jobs');

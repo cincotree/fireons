@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import path from 'path';
 import { signIn } from './support/session';
+import { expandAllCategories, openBalanceSheet } from './support/networth';
 
 const HDFC_PASSWORD = 'Fireons-Eval-Test-1234';
 const HDFC_FIXTURE = path.join(__dirname, '../fixtures/onboarding-hdfc.pdf');
@@ -46,7 +47,9 @@ test.describe('Onboarding — statement import', () => {
 
     await page.getByRole('link', { name: 'Go to your net worth dashboard' }).click();
     await page.waitForURL(/.*networth/, { timeout: 5000 });
-    await expect(page.getByText('HDFC').first()).toBeVisible();
+    await openBalanceSheet(page);
+    await expandAllCategories(page);
+    await expect(page.getByRole('tabpanel').getByText('HDFC').first()).toBeVisible();
   });
 
   test('no files need a password: the check step has nothing to fill in', async ({ page }) => {
@@ -108,6 +111,8 @@ test.describe('Onboarding — statement import from the net worth dashboard', ()
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page).toHaveURL(/.*networth/);
     await expect(page.getByRole('heading', { name: 'Import your statements' })).not.toBeVisible();
-    await expect(page.getByText('SGB').first()).toBeVisible();
+    await openBalanceSheet(page);
+    await expandAllCategories(page);
+    await expect(page.getByRole('tabpanel').getByText('SGB').first()).toBeVisible();
   });
 });

@@ -289,12 +289,19 @@ function AddAccountForm({ groups, initialType, initialCategory, displayCurrency,
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [failedSubmits, setFailedSubmits] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const newCategoryRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     (category === "__new" ? newCategoryRef : nameRef).current?.focus();
   }, [category, type]);
+
+  useEffect(() => {
+    if (failedSubmits === 0) return;
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [failedSubmits]);
 
   const categories = groups.filter((g) => g.type === type);
   const amount = Number(balance.replace(/[,\s]/g, ""));
@@ -324,7 +331,7 @@ function AddAccountForm({ groups, initialType, initialCategory, displayCurrency,
     setErrors(found);
     setServerError(null);
     if (Object.keys(found).length) {
-      requestAnimationFrame(() => (document.querySelector('[data-add-form] [aria-invalid="true"]') as HTMLElement | null)?.focus());
+      setFailedSubmits((n) => n + 1);
       return;
     }
     setSaving(true);
@@ -347,6 +354,7 @@ function AddAccountForm({ groups, initialType, initialCategory, displayCurrency,
 
   return (
     <form
+      ref={formRef}
       data-add-form
       noValidate
       onSubmit={submit}

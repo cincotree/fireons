@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import path from 'path';
 import { BACKEND_URL, createUserToken, expireSession, signIn } from './support/session';
+import { addAccount, openBalanceSheet } from './support/networth';
 
 
 test.describe('Net worth consent', () => {
@@ -10,7 +11,7 @@ test.describe('Net worth consent', () => {
 
     await expect(page.getByTestId('consent-gate')).toBeVisible();
     await expect(page.getByTestId('net-worth-notice')).toContainText('What we collect');
-    await expect(page.getByRole('button', { name: 'Add Account' })).not.toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your net worth', exact: true })).not.toBeVisible();
     await expect(page.getByRole('button', { name: 'I agree and continue' })).toBeDisabled();
 
     await page.getByRole('checkbox').check();
@@ -24,9 +25,9 @@ test.describe('Net worth consent', () => {
     await page.getByRole('checkbox').check();
     await page.getByRole('button', { name: 'I agree and continue' }).click();
 
-    await expect(page.getByRole('button', { name: 'Add Account' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your net worth', exact: true })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Add Account' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your net worth', exact: true })).toBeVisible();
     await expect(page.getByTestId('consent-gate')).not.toBeVisible();
   });
 
@@ -87,19 +88,22 @@ test.describe('Net worth consent', () => {
     const freshToken = await createUserToken('consentreturn');
     await page.goto(`/auth/callback/#token=${freshToken}`);
     await expect(page).toHaveURL(/\/networth\/?$/);
-    await expect(page.getByRole('button', { name: 'Add Account' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your net worth', exact: true })).toBeVisible();
   });
 
   test('saving after the session expired on an open dashboard asks to sign in', async ({ page }) => {
     await signIn(page, 'consentidle');
     await page.goto('/networth');
-    await page.getByRole('button', { name: 'Add Account' }).click();
-    await page.locator('select').nth(2).selectOption({ label: '+ Create New Category' });
-    await page.getByPlaceholder('Category name').fill('Bank');
-    await page.getByPlaceholder(/Savings, Checking/).fill('IdleTabAccount');
+    await openBalanceSheet(page);
+    await page.getByRole('button', { name: 'Add account', exact: true }).first().click();
+    const form = page.locator('form[data-add-form]');
+    await form.getByTestId('account-category-select').selectOption('__new');
+    await form.getByTestId('account-category-new-input').fill('Bank');
+    await form.getByTestId('account-name-input').fill('IdleTabAccount');
+    await form.getByTestId('account-balance-input').fill('100');
 
     await expireSession(page);
-    await page.getByRole('button', { name: 'Create Account' }).click();
+    await form.getByTestId('account-submit').click();
 
     await expect(page).toHaveURL(/\/login\/?$/);
     expect(await page.evaluate(() => window.localStorage.getItem('token'))).toBeNull();
@@ -110,15 +114,10 @@ test.describe('Net worth consent', () => {
     await page.goto('/networth');
     await page.getByRole('checkbox').check();
     await page.getByRole('button', { name: 'I agree and continue' }).click();
-    await expect(page.getByRole('button', { name: 'Add Account' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your net worth', exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Add Account' }).click();
-    await page.locator('select').nth(2).selectOption({ label: '+ Create New Category' });
-    await page.getByPlaceholder('Category name').fill('Bank');
-    await page.getByPlaceholder(/Savings, Checking/).fill('ConsentEraseAccount');
-    await page.locator('input[type="number"]').fill('250');
-    await page.getByRole('button', { name: 'Create Account' }).click();
-    await expect(page.getByText('ConsentEraseAccount')).toBeVisible();
+    await addAccount(page, { type: 'Assets', category: 'Bank', name: 'ConsentEraseAccount', currency: 'INR', balance: '250' });
+    await expect(page.getByRole('tabpanel').getByText('ConsentEraseAccount')).toBeVisible();
 
     await page.getByRole('link', { name: 'Privacy' }).click();
     await expect(page.getByTestId('consent-status')).toContainText('You agreed to notice version 1.0');
