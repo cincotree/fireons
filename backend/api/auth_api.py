@@ -22,7 +22,6 @@ class UserResponse(BaseModel):
     id: str
     email: Optional[EmailStr] = None
     username: str
-    username_claimed: bool = True
     full_name: Optional[str] = None
     location: Optional[str] = None
     primary_currency: str = "USD"
@@ -64,15 +63,7 @@ async def get_current_user(
 async def get_current_user_info(
     current_user: User = Depends(get_current_user)
 ):
-    return UserResponse(
-        id=current_user.id,
-        email=current_user.email,
-        username=current_user.username,
-        username_claimed=current_user.username_claimed,
-        full_name=current_user.full_name,
-        location=current_user.location,
-        primary_currency=current_user.primary_currency,
-    )
+    return current_user
 
 
 class UsernameRequest(BaseModel):
@@ -92,7 +83,7 @@ async def suggest_username(
 
 
 @router.put("/username", response_model=UserResponse)
-async def claim_username(
+async def change_username(
     body: UsernameRequest,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
@@ -106,21 +97,12 @@ async def claim_username(
     if await username_taken(session, username, except_user_id=current_user.id):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="That username is taken")
     current_user.username = username
-    current_user.username_claimed = True
     try:
         await session.commit()
     except IntegrityError:
         await session.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="That username is taken")
-    return UserResponse(
-        id=current_user.id,
-        email=current_user.email,
-        username=current_user.username,
-        username_claimed=True,
-        full_name=current_user.full_name,
-        location=current_user.location,
-        primary_currency=current_user.primary_currency,
-    )
+    return current_user
 
 
 @router.post("/refresh", response_model=Token)

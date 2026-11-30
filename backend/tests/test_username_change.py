@@ -12,7 +12,7 @@ from usernames import generate_available_username, is_valid_username, random_use
 
 @pytest_asyncio.fixture
 async def member(session: AsyncSession) -> User:
-    user = User(email="claim@example.com", username="SwiftOtter0001", username_claimed=False)
+    user = User(email="change@example.com", username="SwiftOtter0001")
     session.add(user)
     await session.flush()
     return user
@@ -50,13 +50,6 @@ async def test_generated_username_is_not_taken(session, member):
 
 
 @pytest.mark.asyncio
-async def test_me_reports_whether_the_username_was_claimed(client, member):
-    response = await client.get("/auth/me", headers=headers_for(member))
-    assert response.status_code == 200
-    assert response.json()["username_claimed"] is False
-
-
-@pytest.mark.asyncio
 async def test_suggestion_returns_a_valid_free_name(client, member):
     response = await client.get("/auth/username/suggestion", headers=headers_for(member))
     assert response.status_code == 200
@@ -64,20 +57,33 @@ async def test_suggestion_returns_a_valid_free_name(client, member):
 
 
 @pytest.mark.asyncio
-async def test_claiming_sets_the_username_and_marks_it_claimed(client, member):
+async def test_changing_the_username_updates_it(client, member):
     response = await client.put("/auth/username", json={"username": "  Ledger_Fan  "}, headers=headers_for(member))
     assert response.status_code == 200
     assert response.json()["username"] == "Ledger_Fan"
-    assert response.json()["username_claimed"] is True
     me = await client.get("/auth/me", headers=headers_for(member))
     assert me.json()["username"] == "Ledger_Fan"
 
 
 @pytest.mark.asyncio
-async def test_keeping_the_suggested_name_counts_as_claiming_it(client, member):
+async def test_the_username_can_be_changed_again_at_any_time(client, member):
+    await client.put("/auth/username", json={"username": "First_Pick"}, headers=headers_for(member))
+    response = await client.put("/auth/username", json={"username": "Second_Pick"}, headers=headers_for(member))
+    assert response.status_code == 200
+    assert response.json()["username"] == "Second_Pick"
+
+
+@pytest.mark.asyncio
+async def test_keeping_the_current_username_is_accepted(client, member):
     response = await client.put("/auth/username", json={"username": member.username}, headers=headers_for(member))
     assert response.status_code == 200
-    assert response.json()["username_claimed"] is True
+    assert response.json()["username"] == member.username
+
+
+@pytest.mark.asyncio
+async def test_changing_only_the_letter_case_of_your_own_username_is_accepted(client, member):
+    response = await client.put("/auth/username", json={"username": member.username.lower()}, headers=headers_for(member))
+    assert response.status_code == 200
 
 
 @pytest.mark.asyncio
@@ -87,7 +93,7 @@ async def test_taken_username_is_refused_ignoring_case(client, session, member):
     response = await client.put("/auth/username", json={"username": "takenname"}, headers=headers_for(member))
     assert response.status_code == 409
     me = await client.get("/auth/me", headers=headers_for(member))
-    assert me.json()["username_claimed"] is False
+    assert me.json()["username"] == "SwiftOtter0001"
 
 
 @pytest.mark.asyncio

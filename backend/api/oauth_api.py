@@ -117,7 +117,6 @@ async def _resolve_user(session: AsyncSession, profile: OAuthProfile) -> User | 
     user = User(
         email=trusted_email,
         username=await generate_available_username(session),
-        username_claimed=False,
         full_name=profile.name,
         primary_currency="USD",
     )

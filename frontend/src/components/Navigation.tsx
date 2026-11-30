@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import Glyph from "@/components/Glyph";
+import FlameLogo from "@/components/FlameLogo";
 
 const WEBSITE_URL = (process.env.NEXT_PUBLIC_WEBSITE_URL || "https://www.fireons.com").replace(/\/$/, "");
 
@@ -24,16 +25,7 @@ export default function Navigation() {
         <div className="flex justify-between items-center h-16">
           <div className="flex items-center gap-4">
             <a href={WEBSITE_URL} className="flex items-center gap-1 group mr-4">
-              <svg viewBox="0 0 24 24" className="h-7 w-7 flex-shrink-0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <defs>
-                  <linearGradient id="navLogoGradient" x1="0" y1="1" x2="0" y2="0">
-                    <stop offset="0" stopColor="#0f172a" />
-                    <stop offset="0.55" stopColor="#0891b2" />
-                    <stop offset="1" stopColor="#67e8f9" />
-                  </linearGradient>
-                </defs>
-                <polygon points="12,2 16,7 14,10 18,14 15,19 12,22 9,19 6,14 10,10 8,7" fill="url(#navLogoGradient)" />
-              </svg>
+              <FlameLogo className="h-7 w-7 flex-shrink-0" />
               <span className="text-2xl font-bold bg-gradient-to-r from-slate-900 to-slate-700 bg-clip-text text-transparent group-hover:from-cyan-600 group-hover:to-cyan-700 transition-all">
                 Fireons
               </span>
@@ -57,12 +49,16 @@ export default function Navigation() {
 
           {isAuthenticated && user && (
             <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2">
+              <Link
+                href="/profile"
+                className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-slate-50 transition-colors"
+                aria-label="Your profile"
+              >
                 <Glyph seed={user.username} size={32} />
                 <span className="text-sm font-medium text-slate-700" data-testid="nav-username">
                   {user.username}
                 </span>
-              </div>
+              </Link>
               <button
                 onClick={logout}
                 className="px-4 py-2 text-sm font-medium rounded-lg text-slate-700 border border-slate-200 hover:bg-slate-50 transition-colors"

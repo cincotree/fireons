@@ -165,7 +165,6 @@ async def test_google_sign_in_creates_a_user_and_returns_a_token(client, session
     assert user.full_name == "Pat Doe"
     assert is_valid_username(user.username)
     assert "pat" not in user.username.lower()
-    assert user.username_claimed is False
     identity = await session.scalar(select(OAuthIdentity).where(OAuthIdentity.user_id == user.id))
     assert (identity.provider, identity.provider_user_id) == ("google", "g-1")
 
@@ -222,12 +221,11 @@ async def test_reddit_sign_in_creates_a_user_without_an_email(client, session):
 
 
 @pytest.mark.asyncio
-async def test_a_returning_user_keeps_a_claimed_username(client, session):
+async def test_a_returning_user_keeps_a_changed_username(client, session):
     _, state = await begin(client, "google")
     first = landing(await finish(client, "google", state))
     user = await session.scalar(select(User).where(User.id == first["sub"]))
     user.username = "Chosen_One"
-    user.username_claimed = True
     await session.flush()
     _, state = await begin(client, "google")
 
@@ -246,7 +244,6 @@ async def test_the_token_works_for_me_even_without_an_email(client):
 
     assert me.status_code == 200
     assert is_valid_username(me.json()["username"])
-    assert me.json()["username_claimed"] is False
     assert me.json()["email"] is None
 
 

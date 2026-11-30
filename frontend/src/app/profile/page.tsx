@@ -6,12 +6,14 @@ import Glyph from "@/components/Glyph";
 import { useAuth } from "@/contexts/AuthContext";
 import { authFetch, getBaseHttpUrl } from "@/utils/api";
 
-const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,20}$/;
+const SAVE_FAILED = "Could not save your username. Please try again.";
 
-function ClaimUsername() {
-  const { user, finishUsernameClaim } = useAuth();
+type Notice = { ok: boolean; text: string };
+
+function Profile() {
+  const { user, updateUser } = useAuth();
   const [username, setUsername] = useState(user?.username ?? "");
-  const [error, setError] = useState("");
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
 
   const request = (path: string, init?: RequestInit) =>
@@ -21,33 +23,30 @@ function ClaimUsername() {
     });
 
   const shuffle = async () => {
-    setError("");
+    setNotice(null);
     const response = await request("username/suggestion");
     if (response.ok) setUsername((await response.json()).username);
   };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const chosen = username.trim();
-    if (!USERNAME_PATTERN.test(chosen)) {
-      setError("Use 3 to 20 letters, numbers or underscores.");
-      return;
-    }
     setBusy(true);
-    setError("");
+    setNotice(null);
     try {
       const response = await request("username", {
         method: "PUT",
-        body: JSON.stringify({ username: chosen }),
+        body: JSON.stringify({ username }),
       });
-      if (response.ok) {
-        finishUsernameClaim(await response.json());
-        return;
-      }
       const body = await response.json().catch(() => null);
-      setError(typeof body?.detail === "string" ? body.detail : "Could not save your username. Please try again.");
+      if (response.ok) {
+        updateUser(body);
+        setUsername(body.username);
+        setNotice({ ok: true, text: "Username saved." });
+      } else {
+        setNotice({ ok: false, text: typeof body?.detail === "string" ? body.detail : SAVE_FAILED });
+      }
     } catch {
-      setError("Could not save your username. Please try again.");
+      setNotice({ ok: false, text: SAVE_FAILED });
     } finally {
       setBusy(false);
     }
@@ -58,9 +57,9 @@ function ClaimUsername() {
       <form onSubmit={submit} className="w-full max-w-sm space-y-6 bg-white px-8 py-10 rounded-2xl shadow-xl shadow-slate-200/60 border border-slate-200">
         <div className="flex flex-col items-center gap-3">
           <Glyph seed={username.trim() || "new"} size={88} />
-          <h1 className="text-2xl font-bold text-slate-900">Claim your username</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Your profile</h1>
           <p className="text-center text-sm text-slate-600">
-            This is how you appear on Fireons. We picked one for you, keep it or choose your own.
+            This is how you appear on Fireons. We picked a name for you. Keep it or choose your own, and change it any time.
           </p>
         </div>
         <div>
@@ -71,7 +70,10 @@ function ClaimUsername() {
             <input
               id="username"
               value={username}
-              onChange={(event) => setUsername(event.target.value)}
+              onChange={(event) => {
+                setUsername(event.target.value);
+                setNotice(null);
+              }}
               maxLength={20}
               autoComplete="off"
               spellCheck={false}
@@ -86,9 +88,12 @@ function ClaimUsername() {
             </button>
           </div>
           <p className="mt-1 text-xs text-slate-500">3 to 20 characters: letters, numbers and underscores.</p>
-          {error && (
-            <p role="alert" className="mt-2 text-sm text-red-800">
-              {error}
+          {notice && (
+            <p
+              role={notice.ok ? "status" : "alert"}
+              className={`mt-2 text-sm ${notice.ok ? "text-emerald-700" : "text-red-800"}`}
+            >
+              {notice.text}
             </p>
           )}
         </div>
@@ -97,17 +102,17 @@ function ClaimUsername() {
           disabled={busy}
           className="w-full py-2.5 rounded-lg bg-cyan-600 text-white font-semibold shadow-md hover:bg-cyan-700 disabled:opacity-60"
         >
-          {busy ? "Saving..." : "Claim username"}
+          {busy ? "Saving..." : "Save username"}
         </button>
       </form>
     </div>
   );
 }
 
-export default function ClaimUsernamePage() {
+export default function ProfilePage() {
   return (
     <RequireAuth>
-      <ClaimUsername />
+      <Profile />
     </RequireAuth>
   );
 }

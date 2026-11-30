@@ -34,7 +34,7 @@ export async function expireSession(page: Page): Promise<void> {
   await page.evaluate((value) => window.localStorage.setItem('token', value), signToken(claims, -60));
 }
 
-export async function createUserToken(prefix = 'member', consented = true, ttlSeconds = 1800, claimed = true): Promise<string> {
+export async function createUserToken(prefix = 'member', consented = true, ttlSeconds = 1800): Promise<string> {
   const suffix = `${Date.now()}${Math.floor(Math.random() * 100000)}`;
   const username = `${prefix}${suffix}`;
   const email = `${username}@example.com`;
@@ -43,8 +43,8 @@ export async function createUserToken(prefix = 'member', consented = true, ttlSe
   await client.connect();
   try {
     const result = await client.query(
-      `INSERT INTO users (id, email, username, username_claimed, primary_currency) VALUES (gen_random_uuid(), $1, $2, $3, 'USD') RETURNING id`,
-      [email, username, claimed]
+      `INSERT INTO users (id, email, username, primary_currency) VALUES (gen_random_uuid(), $1, $2, 'USD') RETURNING id`,
+      [email, username]
     );
     if (consented) {
       await client.query(

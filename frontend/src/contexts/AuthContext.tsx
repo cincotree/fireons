@@ -11,7 +11,6 @@ export interface User {
   id: string;
   email?: string | null;
   username: string;
-  username_claimed: boolean;
   full_name?: string;
   location?: string;
   primary_currency: string;
@@ -21,7 +20,7 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   completeLogin: (token: string) => Promise<boolean>;
-  finishUsernameClaim: (user: User) => void;
+  updateUser: (user: User) => void;
   logout: () => void;
   isAuthenticated: boolean;
 }
@@ -111,16 +110,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return false;
     }
     localStorage.setItem("token", token);
-    const loaded: User = await response.json();
-    setUser(loaded);
-    router.replace(loaded.username_claimed ? takePostLoginPath() : "/claim-username");
+    setUser(await response.json());
+    router.replace(takePostLoginPath());
     return true;
   };
 
-  const finishUsernameClaim = (updated: User) => {
-    setUser(updated);
-    router.replace(takePostLoginPath());
-  };
+  const updateUser = (updated: User) => setUser(updated);
 
   const logout = () => {
     localStorage.removeItem("token");
@@ -132,7 +127,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     user,
     loading,
     completeLogin,
-    finishUsernameClaim,
+    updateUser,
     logout,
     isAuthenticated: !!user,
   };
