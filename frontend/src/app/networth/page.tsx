@@ -7,9 +7,11 @@ import { NetWorthDashboard } from "@/components/NetWorthDashboard";
 export default function NetWorthPage() {
   return (
     <RequireAuth>
-      <NetWorthConsentGate>
-        <NetWorthDashboard />
-      </NetWorthConsentGate>
+      <div className="min-h-[calc(100vh-53px)] bg-fj-bg text-fj-ink">
+        <NetWorthConsentGate>
+          <NetWorthDashboard />
+        </NetWorthConsentGate>
+      </div>
     </RequireAuth>
   );
 }

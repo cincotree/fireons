@@ -4,7 +4,7 @@ import { createUserToken, signIn } from './support/session';
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8020';
 
 function formatCurrency(amount: number, currency: string): string {
-  return new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', {
     style: 'currency',
     currency,
     minimumFractionDigits: 2,
@@ -70,9 +70,9 @@ test.describe('Net Worth Feature - Critical User Journeys', () => {
     await page.waitForTimeout(500);
 
     const summary = page.getByTestId('networth-summary');
-    await expect(summary.getByText(/Assets:/)).toBeVisible();
-    await expect(summary.getByText(/Net Worth:/)).toBeVisible();
+    await expect(summary.getByText('Assets', { exact: true })).toBeVisible();
     await expect(summary.getByText('$10,000.00').first()).toBeVisible();
+    await expect(page.getByTestId('networth-value')).toHaveText('$10,000');
   });
 
   test('complete workflow: create liability account and view negative impact on net worth', async ({ page }) => {
@@ -93,9 +93,10 @@ test.describe('Net Worth Feature - Critical User Journeys', () => {
     await page.waitForTimeout(500);
 
     const summary = page.getByTestId('networth-summary');
-    await expect(summary.getByText(/Liabilities:/)).toBeVisible();
+    await expect(summary.getByText('Liabilities', { exact: true })).toBeVisible();
+    await expect(summary.getByText('$5,000.00')).toBeVisible();
     // Net worth goes negative when the only account is a liability.
-    await expect(summary.getByText('-$5,000.00')).toBeVisible();
+    await expect(page.getByTestId('networth-value')).toHaveText('\u2212$5,000');
   });
 
   test('display currency dropdown defaults to INR on a fresh dashboard load', async ({ page }) => {
@@ -132,9 +133,8 @@ test.describe('Net Worth Feature - Critical User Journeys', () => {
     await expect(page.getByText(formatCurrency(1000 * rate, 'INR'))).toBeVisible();
     await expect(page.getByText(formatCurrency(50000, 'INR'))).toBeVisible();
 
-    const summary = page.getByTestId('networth-summary');
-    await expect(summary.getByText('Net Worth Summary (INR)')).toBeVisible();
-    await expect(summary.getByText(/Net Worth:/)).toBeVisible();
+    const netWorth = page.getByTestId('networth-value');
+    await expect(netWorth).toHaveText(`₹${(1000 * rate + 50000).toLocaleString('en-IN')}`);
 
     // Switching to USD must convert the INR row too, and leave the USD row
     // unchanged (same-currency short circuit).
@@ -142,7 +142,7 @@ test.describe('Net Worth Feature - Critical User Journeys', () => {
     await page.waitForTimeout(500);
     await expect(page.getByText(formatCurrency(1000, 'USD'))).toBeVisible();
     await expect(page.getByText(formatCurrency(50000 / rate, 'USD'))).toBeVisible();
-    await expect(summary.getByText('Net Worth Summary (USD)')).toBeVisible();
+    await expect(netWorth).toHaveText(`$${Math.round(1000 + 50000 / rate).toLocaleString('en-US')}`);
   });
 
   test('triangulated conversion: no direct rate between two currencies still converts via USD', async ({ page, request }) => {
@@ -208,10 +208,52 @@ test.describe('Net Worth Feature - Critical User Journeys', () => {
     await page.goto('/');
     await page.waitForURL(/.*networth/, { timeout: 10000 });
 
-    await expect(page.getByText('Net Worth Summary')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your net worth' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add Account' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Account Hierarchy' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Accounts', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Where it sits' })).toBeVisible();
     await expect(page.getByTestId('networth-summary')).toBeVisible();
+  });
+
+  test('hero, breakdown and chart reflect assets and liabilities by category', async ({ page }) => {
+    const timestamp = Date.now();
+    const fundsCategory = `Funds${timestamp}`;
+    const loanCategory = `Loan${timestamp}`;
+
+    const breakdown = page.getByTestId('holdings-breakdown');
+    await expect(breakdown.getByText('No asset data available.')).toBeVisible();
+    await expect(page.getByTestId('networth-value')).toHaveText('\u2014');
+
+    await createAccount(page, {
+      type: 'Assets',
+      category: fundsCategory,
+      name: `Index${timestamp}`,
+      currency: 'INR',
+      balance: '1500000',
+    });
+    await createAccount(page, {
+      type: 'Liabilities',
+      category: loanCategory,
+      name: `Home${timestamp}`,
+      currency: 'INR',
+      balance: '500000',
+    });
+
+    await expect(page.getByTestId('networth-value')).toHaveText('₹10,00,000');
+    await expect(breakdown.getByText(fundsCategory)).toBeVisible();
+    await expect(breakdown.getByText('₹15.00 L')).toBeVisible();
+    await expect(breakdown.getByText(loanCategory)).toBeVisible();
+    await expect(breakdown.getByText('\u2212₹5.00 L')).toBeVisible();
+    await expect(breakdown.getByText('1 account · 100% of assets')).toBeVisible();
+
+    const chart = page.getByRole('img', { name: /Net worth over the last 1Y/ });
+    await expect(chart).toBeVisible();
+    await expect(page.getByRole('button', { name: '1Y' })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: '3M' }).click();
+    await expect(page.getByRole('button', { name: '3M' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('img', { name: /Net worth over the last 3M/ })).toBeVisible();
+    await page.getByRole('button', { name: 'All' }).click();
+    await expect(page.getByRole('img', { name: 'Net worth over all time' })).toBeVisible();
   });
 
   test('data isolation: users can only see their own accounts', async ({ page }) => {
