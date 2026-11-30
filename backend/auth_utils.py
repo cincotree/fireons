@@ -17,6 +17,7 @@ class TokenData(BaseModel):
     user_id: str
     username: str
     email: Optional[str] = None
+    auth_time: Optional[int] = None
 
 
 class Token(BaseModel):
@@ -45,6 +46,8 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     else:
         expire = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
 
+    if "aud" not in to_encode and "auth_time" not in to_encode:
+        to_encode["auth_time"] = int(datetime.now(timezone.utc).timestamp())
     to_encode.update({"exp": expire})
     encoded_jwt = jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
     return encoded_jwt
@@ -79,10 +82,16 @@ def decode_token(token: str) -> Optional[TokenData]:
         user_id: str = payload.get("sub")
         username: str = payload.get("username")
         email: Optional[str] = payload.get("email")
+        auth_time = payload.get("auth_time")
 
         if user_id is None or username is None:
             return None
 
-        return TokenData(user_id=user_id, username=username, email=email)
+        return TokenData(
+            user_id=user_id,
+            username=username,
+            email=email,
+            auth_time=auth_time if isinstance(auth_time, int) else None,
+        )
     except JWTError:
         return None

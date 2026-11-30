@@ -20,14 +20,14 @@ function base64Url(value: Buffer | string): string {
   return Buffer.from(value).toString('base64url');
 }
 
-function signToken(claims: Record<string, unknown>): string {
+function signToken(claims: Record<string, unknown>, ttlSeconds = 1800): string {
   const header = base64Url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-  const payload = base64Url(JSON.stringify({ ...claims, exp: Math.floor(Date.now() / 1000) + 1800 }));
+  const payload = base64Url(JSON.stringify({ ...claims, exp: Math.floor(Date.now() / 1000) + ttlSeconds }));
   const signature = createHmac('sha256', secretKey()).update(`${header}.${payload}`).digest();
   return `${header}.${payload}.${base64Url(signature)}`;
 }
 
-export async function createUserToken(prefix = 'member', consented = true): Promise<string> {
+export async function createUserToken(prefix = 'member', consented = true, ttlSeconds = 1800, claimed = true): Promise<string> {
   const suffix = `${Date.now()}${Math.floor(Math.random() * 100000)}`;
   const username = `${prefix}${suffix}`;
   const email = `${username}@example.com`;
@@ -36,8 +36,8 @@ export async function createUserToken(prefix = 'member', consented = true): Prom
   await client.connect();
   try {
     const result = await client.query(
-      `INSERT INTO users (id, email, username, primary_currency) VALUES (gen_random_uuid(), $1, $2, 'USD') RETURNING id`,
-      [email, username]
+      `INSERT INTO users (id, email, username, username_claimed, primary_currency) VALUES (gen_random_uuid(), $1, $2, $3, 'USD') RETURNING id`,
+      [email, username, claimed]
     );
     if (consented) {
       await client.query(
@@ -45,14 +45,14 @@ export async function createUserToken(prefix = 'member', consented = true): Prom
         [result.rows[0].id]
       );
     }
-    return signToken({ sub: result.rows[0].id, username, email });
+    return signToken({ sub: result.rows[0].id, username, email }, ttlSeconds);
   } finally {
     await client.end();
   }
 }
 
-export async function signIn(page: Page, prefix = 'member', consented = true): Promise<string> {
-  const token = await createUserToken(prefix, consented);
+export async function signIn(page: Page, prefix = 'member', consented = true, ttlSeconds = 1800): Promise<string> {
+  const token = await createUserToken(prefix, consented, ttlSeconds);
   await page.addInitScript((value) => {
     if (!window.sessionStorage.getItem('e2e-seeded-token')) {
       window.sessionStorage.setItem('e2e-seeded-token', '1');

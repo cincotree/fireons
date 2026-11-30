@@ -26,11 +26,11 @@ export default function AuthCallbackPage() {
   }, [completeLogin]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4">
       {error ? (
         <div className="text-center space-y-3">
           <p role="alert" className="text-sm text-red-800">{error}</p>
-          <Link href="/login" className="font-medium text-blue-600 hover:text-blue-500">
+          <Link href="/login" className="font-medium text-cyan-700 hover:text-cyan-800">
             Back to login
           </Link>
         </div>

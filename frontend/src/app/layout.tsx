@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Navigation from "@/components/Navigation";
 import { AuthProvider } from "@/contexts/AuthContext";
 
-import { Nunito } from 'next/font/google'
+import { Raleway } from "next/font/google";
 
 import "./globals.css";
 
-const customFont = Nunito({ weight: "400", subsets: ["latin"] });
+const customFont = Raleway({ weight: ["300", "400", "500", "600", "700"], subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "Fireons", template: "%s | Fireons" },

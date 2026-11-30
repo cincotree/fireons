@@ -57,6 +57,8 @@ Fireons is a personal finance tracker for managing net worth and accounts. The s
 - There is no password sign-in or registration: `POST /auth/register` and `/auth/login` do not exist and `users.hashed_password` was dropped (migration `0007`). Google and Reddit are the only ways in. The Register page (`/register`, "Join Fireons") just shows the provider buttons; sign-up is open to anyone. Without OAuth keys nobody can sign in locally; the e2e tests create users directly in the database and sign their own JWT (`e2e-tests/tests/support/session.ts`).
 - Settings (`backend/.env`): `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `REDDIT_OAUTH_CLIENT_ID`, `REDDIT_OAUTH_CLIENT_SECRET`, `FRONTEND_URL` (default `http://localhost:3000`) and `OAUTH_REDIRECT_BASE_URL` (default `http://localhost:8000`). Register `{OAUTH_REDIRECT_BASE_URL}/auth/google/callback` with Google (OAuth client type Web application) and `{OAUTH_REDIRECT_BASE_URL}/auth/reddit/callback` with Reddit (app type web app, at reddit.com/prefs/apps). Secrets are never put in URLs or logged.
 - Frontend: `RequireAuth` wraps `/professionals`; `authFetch` (`utils/api.ts`) adds the token to registrations calls and on 401 or 403 clears it and goes to `/login`. `rememberPostLoginPath` returns the user to the page they wanted after login.
+- Usernames (`backend/usernames.py`, migration `0011`): a new OAuth user gets a generated name like `SwiftOtter4821` (never the email prefix) with `username_claimed=false` and is sent to `/claim-username` to keep it, shuffle (`GET /auth/username/suggestion`) or choose their own (`PUT /auth/username`: 3 to 20 letters, numbers or underscores, unique ignoring case; 422 invalid, 409 taken). Existing users default to claimed. The profile glyph is generated in the browser from the username (`Glyph.tsx`, also copied into `website/`). The app sets a `fireons_user` cookie (username only, domain `NEXT_PUBLIC_COOKIE_DOMAIN`) so the separate marketing website in `website/` can show who is signed in.
+- Sliding session: tokens last 30 minutes and carry an `auth_time` claim (when the sign-in began). `POST /auth/refresh` returns a fresh token with the same `auth_time`, and refuses with 401 once the session is older than `SESSION_MAX_DAYS` (default 7). The frontend (`utils/session.ts`, `AuthContext`) calls it on user activity (click, key, focus, tab visible, throttled to once a minute) when under 15 minutes are left, so active users stay signed in and idle ones are signed out. A failed refresh is ignored; the normal 401 handling signs the user out when the token really expires.
 
 ### Net worth consent (`backend/api/consent_api.py`, `backend/consent.py`, migration `0010`)
 - Net worth data is only collected with the user's consent. `consent_records` is an append-only log (user, purpose `net_worth_processing`, `notice_version`, `granted`, optional 2-letter country, time); the latest row decides, and consent only counts if its `notice_version` equals `NET_WORTH_NOTICE_VERSION` in `consent.py`.
@@ -231,6 +233,8 @@ npm run test:ui             # interactive Playwright UI
 - **Type Checking**: Pyright with strict mode disabled for general type issues (see `pyrightconfig.json` and `backend/pyproject.toml`)
 
 ## Environment Variables
+
+The complete list of every variable (backend, app frontend, website, deploy, e2e) is in `docs/environment-variables.md`. Add any new variable there, in the matching `.env*.sample`, and in the workflow that builds it.
 
 ### Backend `.env` (`cp .env.sample .env`; `SECRET_KEY` and `DATABASE_URL` are required)
 ```bash

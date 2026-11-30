@@ -9,6 +9,8 @@ A personal finance tracker for managing net worth and accounts.
 
 ### Setup
 
+Every environment variable is documented in [docs/environment-variables.md](docs/environment-variables.md).
+
 #### Quick start
 With [uv](https://docs.astral.sh/uv/), Node.js 22 and Docker installed, run from the repository root:
 
