@@ -20,7 +20,7 @@ help:
 	@echo "  db               Start the local Postgres container"
 	@echo "  db-create        Create the development and e2e databases if missing"
 	@echo "  create-admin     Create an admin account: make create-admin USERNAME=<name>"
-	@echo "  seed-networth    Local dev only: create a demo user with net worth history and print a sign-in link"
+	@echo "  seed-networth    Local dev only: demo net worth history for a new demo user, or USERNAME=<name> for an existing user"
 	@echo "  migrate          Apply migrations to the development database"
 	@echo "  backend-setup    Install backend dependencies"
 	@echo "  frontend-setup   Install frontend dependencies"
@@ -142,7 +142,7 @@ create-admin:
 	cd backend && uv run python -m scripts.create_admin $(USERNAME)
 
 seed-networth:
-	cd backend && uv run python -m scripts.seed_networth_demo
+	cd backend && uv run python -m scripts.seed_networth_demo $(if $(USERNAME),--username $(USERNAME))
 
 backend: migrate
 	cd backend && uv run uvicorn app:app --reload

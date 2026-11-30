@@ -3,9 +3,11 @@
 import Link from "next/link";
 import AuthCard from "@/components/AuthCard";
 import { OAuthButtons, useAuthProviders } from "@/components/OAuthButtons";
+import { useRedirectIfSignedIn } from "@/hooks/useRedirectIfSignedIn";
 
 export default function RegisterPage() {
   const providers = useAuthProviders();
+  useRedirectIfSignedIn();
 
   const noProviders = providers !== null && !Object.values(providers).some(Boolean);
 

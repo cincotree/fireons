@@ -7,13 +7,14 @@ import sys
 from datetime import date, timedelta
 from decimal import Decimal
 
+from sqlalchemy import func, select
 from sqlalchemy.engine import make_url
 
 from app_config import get_app_settings
 from auth_utils import create_user_token
-from consent import NET_WORTH_NOTICE_VERSION, NET_WORTH_PURPOSE
+from consent import NET_WORTH_NOTICE_VERSION, NET_WORTH_PURPOSE, has_net_worth_consent
 from database.config import get_settings
-from database.models import ConsentRecord, User
+from database.models import Account, ConsentRecord, User
 from database.repository import AccountRepository, BalanceRepository
 from database.session import session_context
 
@@ -57,25 +58,45 @@ def balance_history(start: int, end: int, months: int, seed: int, today: date) -
     return history
 
 
-async def seed_demo(today: date | None = None) -> User:
-    today = today or date.today()
+async def _existing_user(session, username: str) -> User:
+    user = await session.scalar(select(User).where(func.lower(User.username) == username.strip().lower()))
+    if user is None:
+        raise ValueError(f"No user named {username.strip()!r}. Sign in once to create the account, then try again.")
+    taken = set(
+        await session.scalars(
+            select(Account.name).where(Account.user_id == user.id, Account.name.in_([a[0] for a in DEMO_ACCOUNTS]))
+        )
+    )
+    if taken:
+        raise ValueError(f"{user.username} already has the demo accounts, so nothing was added.")
+    return user
+
+
+async def _new_user(session) -> User:
     suffix = secrets.token_hex(2)
+    user = User(
+        email=f"demo-networth-{suffix}@example.com",
+        username=f"DemoInvestor{suffix}",
+        primary_currency="INR",
+    )
+    session.add(user)
+    await session.flush()
+    return user
+
+
+async def seed_demo(today: date | None = None, username: str | None = None) -> User:
+    today = today or date.today()
     async with session_context() as session:
-        user = User(
-            email=f"demo-networth-{suffix}@example.com",
-            username=f"DemoInvestor{suffix}",
-            primary_currency="INR",
-        )
-        session.add(user)
-        await session.flush()
-        session.add(
-            ConsentRecord(
-                user_id=user.id,
-                purpose=NET_WORTH_PURPOSE,
-                notice_version=NET_WORTH_NOTICE_VERSION,
-                granted=True,
+        user = await _existing_user(session, username) if username else await _new_user(session)
+        if not await has_net_worth_consent(session, user.id):
+            session.add(
+                ConsentRecord(
+                    user_id=user.id,
+                    purpose=NET_WORTH_PURPOSE,
+                    notice_version=NET_WORTH_NOTICE_VERSION,
+                    granted=True,
+                )
             )
-        )
         accounts = AccountRepository(session)
         balances = BalanceRepository(session)
         for index, (name, note, start, end, months) in enumerate(DEMO_ACCOUNTS):
@@ -95,17 +116,22 @@ async def seed_demo(today: date | None = None) -> User:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Create a demo user with three years of net worth history. Local development only."
+        description="Add three years of demo net worth history to a new demo user, or to an existing user. "
+        "Local development only."
     )
-    parser.parse_args()
+    parser.add_argument("--username", help="add the demo accounts to this existing user instead of a new one")
+    args = parser.parse_args()
     try:
         ensure_local_database(get_settings().database_url, os.environ.get("APP_ENV"))
-        user = asyncio.run(seed_demo())
+        user = asyncio.run(seed_demo(username=args.username))
     except ValueError as error:
         print(error, file=sys.stderr)
         return 1
     token = create_user_token(user)
-    print(f"Created {user.username} with {len(DEMO_ACCOUNTS)} accounts.")
+    if args.username:
+        print(f"Added {len(DEMO_ACCOUNTS)} demo accounts to {user.username}.")
+    else:
+        print(f"Created {user.username} with {len(DEMO_ACCOUNTS)} accounts.")
     print("Sign in as this user (link valid for 30 minutes):")
     print(f"{get_app_settings().frontend_url.rstrip('/')}/auth/callback/#token={token}")
     return 0

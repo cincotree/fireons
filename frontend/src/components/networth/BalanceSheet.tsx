@@ -31,6 +31,8 @@ interface BalanceSheetProps {
   onSetAllOpen: (open: boolean) => void;
   onEditAccount: (account: Account) => void;
   onAddAccount: (input: NewAccountInput) => Promise<string | null>;
+  startAdding: boolean;
+  onStartedAdding: () => void;
 }
 
 function money(value: number, currency: string) {
@@ -49,6 +51,8 @@ export function BalanceSheet({
   onSetAllOpen,
   onEditAccount,
   onAddAccount,
+  startAdding,
+  onStartedAdding,
 }: BalanceSheetProps) {
   const [form, setForm] = useState<{ type: GroupType; category: string } | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
@@ -68,6 +72,13 @@ export function BalanceSheet({
   };
 
   const accountCount = groups.reduce((s, g) => s + g.accounts.length, 0);
+  useEffect(() => {
+    if (!startAdding) return;
+    openForm("Assets");
+    onStartedAdding();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startAdding]);
+
   const assets = groups.filter((g) => g.type === "Assets");
   const liabilities = groups.filter((g) => g.type === "Liabilities");
   const allOpen = groups.length > 0 && groups.every((g) => openKeys.has(g.key));

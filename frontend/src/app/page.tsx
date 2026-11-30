@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { SIGNED_IN_HOME } from "@/hooks/useRedirectIfSignedIn";
 
 export default function Page() {
   const { isAuthenticated, loading } = useAuth();
@@ -11,9 +12,9 @@ export default function Page() {
   useEffect(() => {
     if (!loading) {
       if (isAuthenticated) {
-        router.push("/networth");
+        router.replace(SIGNED_IN_HOME);
       } else {
-        router.push("/login");
+        router.replace("/login");
       }
     }
   }, [isAuthenticated, loading, router]);

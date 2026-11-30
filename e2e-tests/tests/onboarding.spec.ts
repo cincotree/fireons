@@ -11,7 +11,7 @@ const SGB_FIXTURE = path.join(__dirname, '../fixtures/onboarding-sgb.pdf');
 async function registerAndLogin(page: import('@playwright/test').Page) {
   await signIn(page, 'onboarding');
   await page.goto('/networth');
-  await expect(page.getByRole('button', { name: 'Import Statement' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Import statement', exact: true })).toBeVisible();
 }
 
 test.describe('Onboarding — statement import', () => {
@@ -91,7 +91,7 @@ test.describe('Onboarding — statement import from the net worth dashboard', ()
   });
 
   test('Import Statement opens the same flow in place, without navigating away from /networth', async ({ page }) => {
-    await page.getByRole('button', { name: 'Import Statement' }).click();
+    await page.getByRole('button', { name: 'Import statement', exact: true }).click();
 
     // Still on /networth — this is a modal, not a page navigation.
     await expect(page).toHaveURL(/.*networth/);

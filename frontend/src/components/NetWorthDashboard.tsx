@@ -51,6 +51,7 @@ export function NetWorthDashboard() {
   const [freshAccountId, setFreshAccountId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [startAdding, setStartAdding] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>();
   const hasUnseenImportRef = useRef(false);
   const initialOpenApplied = useRef(false);
@@ -380,6 +381,11 @@ export function NetWorthDashboard() {
             historyLoading={historyLoading}
             historyError={historyError}
             onOpenCategory={openCategory}
+            onImport={() => setIsImportModalOpen(true)}
+            onAddManually={() => {
+              setTab("balance-sheet");
+              setStartAdding(true);
+            }}
           />
         )}
       </div>
@@ -405,6 +411,8 @@ export function NetWorthDashboard() {
             onSetAllOpen={(open) => setOpenKeys(open ? new Set(groups.map((g) => g.key)) : new Set())}
             onEditAccount={openEdit}
             onAddAccount={addAccount}
+            startAdding={startAdding}
+            onStartedAdding={() => setStartAdding(false)}
           />
         )}
       </div>

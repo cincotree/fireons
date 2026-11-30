@@ -29,9 +29,11 @@ test.describe('Changing your username', () => {
     await page.getByLabel('Username').fill(first);
     await page.getByRole('button', { name: 'Save username' }).click();
 
-    await expect(page.getByRole('status')).toHaveText('Username saved.');
+    await expect(page).toHaveURL(/\/networth/);
     await expect(page.getByTestId('nav-username')).toHaveText(first);
 
+    await page.getByRole('link', { name: 'Your profile' }).click();
+    await expect(page.getByLabel('Username')).toHaveValue(first);
     const second = unique('Budget');
     await page.getByLabel('Username').fill(second);
     await page.getByRole('button', { name: 'Save username' }).click();
@@ -69,7 +71,7 @@ test.describe('Changing your username', () => {
     const taken = unique('Taken');
     await first.getByLabel('Username').fill(taken);
     await first.getByRole('button', { name: 'Save username' }).click();
-    await expect(first.getByRole('status')).toHaveText('Username saved.');
+    await expect(first).toHaveURL(/\/networth/);
 
     const second = await browser.newPage();
     await openProfile(second, 'second');
@@ -77,6 +79,7 @@ test.describe('Changing your username', () => {
     await second.getByRole('button', { name: 'Save username' }).click();
 
     await expect(second.locator('p[role="alert"]')).toContainText('taken');
+    await expect(second).toHaveURL(/\/profile/);
   });
 
   test('the profile page needs a signed-in user', async ({ page }) => {

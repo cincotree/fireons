@@ -8,7 +8,7 @@ test.describe('Account Closure - Removed Account No Longer Appears', () => {
     await openNetWorth(page);
   });
 
-  test('closing an account removes it from the totals, chart, breakdown and balance sheet without a reload', async ({ page }) => {
+  test('closing the only account empties the balance sheet and returns the overview to its empty state without a reload', async ({ page }) => {
     await addAccount(page, { type: 'Assets', category: 'Bank', name: 'ClosureBugAccount', currency: 'INR', balance: '500' });
     await expect(page.getByRole('tabpanel').getByText('ClosureBugAccount')).toBeVisible();
     await expect(page.getByTestId('bs-total-assets')).toHaveText('₹500');
@@ -21,8 +21,8 @@ test.describe('Account Closure - Removed Account No Longer Appears', () => {
     await expect(page.getByText('No accounts yet.')).toBeVisible();
 
     await page.getByRole('tab', { name: 'Overview' }).click();
-    await expect(page.getByText('No net worth data available.')).toBeVisible();
-    await expect(page.getByText('No historical data available.')).toBeVisible();
-    await expect(page.getByText('No asset data available.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Add your accounts to see your net worth' })).toBeVisible();
+    await expect(page.getByTestId('networth-chart')).toHaveCount(0);
+    await expect(page.getByTestId('holdings-breakdown')).toHaveCount(0);
   });
 });

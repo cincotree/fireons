@@ -25,7 +25,7 @@ test.describe('Authentication Feature - Critical User Journeys', () => {
     await page.goto('/networth');
 
     const brand = page.locator('nav a', { hasText: 'Fireons' }).first();
-    await expect(brand).toHaveAttribute('href', 'http://localhost:3001');
+    await expect(brand).toHaveAttribute('href', /^\/networth\/?$/);
     await expect(brand).toHaveText('Fireons');
     await expect(brand.locator('svg polygon')).toHaveCount(1);
   });
@@ -36,12 +36,21 @@ test.describe('Authentication Feature - Critical User Journeys', () => {
     await expect(page).toHaveURL(/.*login/);
   });
 
-  test('authenticated user accessing root redirects to networth', async ({ page }) => {
+  test('a signed-in user lands on net worth from the root, the login and join pages, and the logo', async ({ page }) => {
     await signIn(page, 'rootuser');
 
     await page.goto('/');
-
     await expect(page).toHaveURL(/.*networth/, { timeout: 10000 });
+
+    await page.goto('/login');
+    await expect(page).toHaveURL(/\/networth\/?$/, { timeout: 10000 });
+    await page.goto('/register');
+    await expect(page).toHaveURL(/\/networth\/?$/, { timeout: 10000 });
+
+    await page.getByRole('link', { name: 'Privacy' }).click();
+    await expect(page).toHaveURL(/\/privacy/);
+    await page.getByRole('link', { name: 'Fireons' }).click();
+    await expect(page).toHaveURL(/\/networth\/?$/);
   });
 
   test('unauthenticated user accessing root redirects to login', async ({ page }) => {
@@ -122,6 +131,7 @@ test.describe('Authentication Feature - Critical User Journeys', () => {
 
   test('navigation links between login and join work', async ({ page }) => {
     await page.goto('/login');
+    await expect(page.locator('nav a', { hasText: 'Fireons' }).first()).toHaveAttribute('href', 'http://localhost:3001');
     await page.getByRole('link', { name: 'Join Fireons' }).click();
     await expect(page).toHaveURL(/.*register/);
 

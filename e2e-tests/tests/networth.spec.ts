@@ -182,10 +182,27 @@ test.describe('Net worth page', () => {
     await expect(page.getByTestId('bs-net-worth')).toContainText('+₹5.00 L');
   });
 
-  test('display currency defaults to INR', async ({ page }) => {
+  test('with no accounts the overview offers to import statements or add accounts by hand', async ({ page }) => {
     await expect(page.getByTestId('display-currency-select')).toHaveValue('INR');
     await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByText('No historical data available.')).toBeVisible();
+    const empty = page.getByTestId('networth-empty');
+    await expect(empty.getByRole('heading', { name: 'Add your accounts to see your net worth' })).toBeVisible();
+    await expect(page.getByTestId('networth-chart')).toHaveCount(0);
+
+    await empty.getByRole('button', { name: 'Import statements' }).click();
+    await expect(page.getByRole('heading', { name: 'Import your statements' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('heading', { name: 'Import your statements' })).not.toBeVisible();
+
+    await empty.getByRole('button', { name: 'manually add accounts' }).click();
+    await expect(page).toHaveURL(/#balance-sheet$/);
+    const form = page.locator('form[data-add-form]');
+    await expect(form).toBeVisible();
+    await expect(form.getByTestId('account-category-new-input')).toBeFocused();
+
+    await page.getByRole('tab', { name: 'Overview' }).click();
+    await page.getByRole('tab', { name: 'Balance sheet' }).click();
+    await expect(form).toHaveCount(0);
   });
 
   test('switching display currency converts every row, not just totals', async ({ page, request }) => {

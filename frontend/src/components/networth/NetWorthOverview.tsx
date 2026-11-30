@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Upload } from "lucide-react";
 import { currencySymbol, formatCompact, formatDigits, formatShortDate } from "@/utils/money";
 import { NetWorthChart, type ChartMode } from "./NetWorthChart";
 import { categoryValue, RANGES, type Group, type Point, type RangeKey, type Totals } from "./model";
@@ -64,6 +64,8 @@ interface NetWorthOverviewProps {
   historyLoading: boolean;
   historyError: string | null;
   onOpenCategory: (key: string) => void;
+  onImport: () => void;
+  onAddManually: () => void;
 }
 
 export function NetWorthOverview({
@@ -79,6 +81,8 @@ export function NetWorthOverview({
   historyLoading,
   historyError,
   onOpenCategory,
+  onImport,
+  onAddManually,
 }: NetWorthOverviewProps) {
   const [mode, setMode] = useState<ChartMode>("line");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -114,6 +118,50 @@ export function NetWorthOverview({
   const where = hasPoints && points.length > 1
     ? `${hovering && active ? `on ${formatShortDate(active.date)}, ` : ""}change since ${formatShortDate(base!.date)}`
     : `${groups.length} ${groups.length === 1 ? "category" : "categories"}`;
+
+  if (groups.length === 0) {
+    return (
+      <section
+        data-testid="networth-empty"
+        aria-labelledby="networth-empty-title"
+        className="border-b border-fj-line px-4 pb-16 pt-12 text-center"
+      >
+        <h2 id="networth-empty-title" className="text-[26px] font-bold tracking-[-0.035em]">
+          Add your accounts to see your net worth
+        </h2>
+        <p className="mx-auto mt-2 max-w-[52ch] text-[15px] text-fj-muted">
+          Import a bank, mutual fund, demat or EPF statement and Fireons totals every account for you, with how it has
+          grown over time.
+        </p>
+        <div className="mt-7 flex flex-col items-center gap-3">
+          <button
+            type="button"
+            onClick={onImport}
+            className="inline-flex h-11 items-center gap-2 rounded-[2px] bg-fj-accent px-5 text-[15px] font-semibold text-white shadow-[0_8px_18px_-8px_rgba(47,141,179,0.7)] transition-colors hover:bg-fj-accent-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fj-accent focus-visible:ring-offset-2"
+          >
+            <Upload className="h-4 w-4" aria-hidden="true" />
+            Import statements
+          </button>
+          <p className="text-sm text-fj-muted">
+            or{" "}
+            <button
+              type="button"
+              onClick={onAddManually}
+              className="font-semibold text-fj-accent-deep underline-offset-2 hover:underline"
+            >
+              manually add accounts
+            </button>{" "}
+            in the balance sheet
+          </p>
+        </div>
+        {excludedCount > 0 && (
+          <p className="mt-6 text-[13px] text-[#8A5A00]">
+            {excludedCount} account(s) excluded: exchange rate unavailable for {currency}.
+          </p>
+        )}
+      </section>
+    );
+  }
 
   return (
     <div className="grid gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">

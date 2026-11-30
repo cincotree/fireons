@@ -34,17 +34,29 @@ export default function Navigation() {
         : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
     }`;
 
+  const logo = (
+    <>
+      <FlameLogo className="h-7 w-7 flex-shrink-0" />
+      <span className="text-2xl font-bold bg-gradient-to-r from-slate-900 to-slate-700 bg-clip-text text-transparent group-hover:from-cyan-600 group-hover:to-cyan-700 transition-all">
+        Fireons
+      </span>
+    </>
+  );
+
   return (
     <header className="bg-white/80 backdrop-blur-lg border-b border-slate-200/80 sticky top-0 z-50">
       <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
           <div className="flex min-w-0 items-center gap-4">
-            <a href={websiteUrl()} className="flex items-center gap-1 group md:mr-4">
-              <FlameLogo className="h-7 w-7 flex-shrink-0" />
-              <span className="text-2xl font-bold bg-gradient-to-r from-slate-900 to-slate-700 bg-clip-text text-transparent group-hover:from-cyan-600 group-hover:to-cyan-700 transition-all">
-                Fireons
-              </span>
-            </a>
+            {isAuthenticated ? (
+              <Link href="/networth" className="flex items-center gap-1 group md:mr-4">
+                {logo}
+              </Link>
+            ) : (
+              <a href={websiteUrl()} className="flex items-center gap-1 group md:mr-4">
+                {logo}
+              </a>
+            )}
             {isAuthenticated && (
               <div className="hidden items-center gap-4 md:flex">
                 <Link href="/professionals" className={linkClass("/professionals")}>
