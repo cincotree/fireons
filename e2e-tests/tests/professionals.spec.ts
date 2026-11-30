@@ -103,7 +103,7 @@ async function insertRegistration(client: pg.Client, sourceId: string, runId: st
   return registration.rows[0].id as string;
 }
 
-test.describe('Professionals directory - signed-in listing, filters and change history', () => {
+test.describe('Professionals directory - signed-in listing and filters', () => {
   test.describe.configure({ mode: 'serial' });
 
   test.beforeEach(async ({ page }) => {
@@ -226,8 +226,8 @@ test.describe('Professionals directory - signed-in listing, filters and change h
   };
   const chip = (page: Page, value: string, kind: string) =>
     page.getByRole('button', { name: `Remove ${value} ${kind} filter` });
-  const historyButton = (page: Page, name: string) =>
-    page.getByRole('button', { name: `View history for ${name}` });
+  const detailsButton = (page: Page, name: string) =>
+    page.getByRole('button', { name: `View details for ${name}` });
 
   test('a signed-in user can browse the directory', async ({ page }) => {
     await page.goto('/professionals');
@@ -235,27 +235,27 @@ test.describe('Professionals directory - signed-in listing, filters and change h
     await expect(page).toHaveTitle('Find a registered financial professional | Fireons');
     await expect(page.getByRole('heading', { level: 1, name: 'Find a registered financial professional' })).toBeVisible();
     await expect(page.getByText(`Showing 1–25 of ${TOTAL}`)).toBeVisible();
-    await expect(historyButton(page, 'Rohan Mehta')).toBeVisible();
+    await expect(detailsButton(page, 'Rohan Mehta')).toBeVisible();
     await expect(page.getByRole('link', { name: 'new-mehta@example.com' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Find professionals' })).toBeVisible();
   });
 
   test('a planner with a listed website shows the firm and a website link, others do not', async ({ page }) => {
     await page.goto('/professionals');
-    await expect(historyButton(page, 'Priya Shah')).toBeVisible();
+    await expect(detailsButton(page, 'Priya Shah')).toBeVisible();
 
     const link = page.getByRole('link', { name: 'priyaplans.example' });
     await expect(link).toHaveAttribute('href', 'https://www.priyaplans.example/');
     await expect(page.getByText('Priya Plans LLP')).toBeVisible();
     await expect(page.getByRole('link', { name: /\.example$/ })).toHaveCount(1);
 
-    await historyButton(page, 'Priya Shah').click();
+    await detailsButton(page, 'Priya Shah').click();
     await expect(page.getByRole('dialog').getByRole('link', { name: 'https://www.priyaplans.example/' })).toBeVisible();
   });
 
   test('the table shows name, registration, location, contact, NRI signals', async ({ page }) => {
     await page.goto('/professionals');
-    await expect(historyButton(page, 'Rohan Mehta')).toBeVisible();
+    await expect(detailsButton(page, 'Rohan Mehta')).toBeVisible();
 
     await expect(page.getByRole('columnheader')).toHaveText([
       'Name',
@@ -297,13 +297,13 @@ test.describe('Professionals directory - signed-in listing, filters and change h
 
     await openFilters(page);
     await choose(page, 'State', 'Gujarat');
-    await expect(historyButton(page, 'Priya Shah')).toBeVisible();
+    await expect(detailsButton(page, 'Priya Shah')).toBeVisible();
     await expect(filtersButton(page)).toHaveText('Filters (1)');
 
     await filtersButton(page).click();
     await expect(page.getByRole('combobox')).toHaveCount(0);
-    await expect(historyButton(page, 'Priya Shah')).toBeVisible();
-    await expect(historyButton(page, 'Rohan Mehta')).toHaveCount(0);
+    await expect(detailsButton(page, 'Priya Shah')).toBeVisible();
+    await expect(detailsButton(page, 'Rohan Mehta')).toHaveCount(0);
     await expect(filtersButton(page)).toHaveText('Filters (1)');
 
     await filtersButton(page).click();
@@ -311,15 +311,15 @@ test.describe('Professionals directory - signed-in listing, filters and change h
     await option(page, 'Gujarat').click();
     await page.keyboard.press('Escape');
     await expect(filtersButton(page)).toHaveText('Filters');
-    await expect(historyButton(page, 'Rohan Mehta')).toBeVisible();
+    await expect(detailsButton(page, 'Rohan Mehta')).toBeVisible();
   });
 
   test('search narrows results and an unmatched search shows the empty state', async ({ page }) => {
     await page.goto('/professionals');
 
     await searchBox(page).fill('mehta');
-    await expect(historyButton(page, 'Rohan Mehta')).toBeVisible();
-    await expect(historyButton(page, 'Priya Shah')).toHaveCount(0);
+    await expect(detailsButton(page, 'Rohan Mehta')).toBeVisible();
+    await expect(detailsButton(page, 'Priya Shah')).toHaveCount(0);
 
     await searchBox(page).fill('zzzz-no-such-adviser');
     await expect(page.getByText('No professionals match your filters.')).toBeVisible();
@@ -330,8 +330,8 @@ test.describe('Professionals directory - signed-in listing, filters and change h
 
     await searchBox(page).fill('INA900000002');
 
-    await expect(historyButton(page, 'Priya Shah')).toBeVisible();
-    await expect(historyButton(page, 'Rohan Mehta')).toHaveCount(0);
+    await expect(detailsButton(page, 'Priya Shah')).toBeVisible();
+    await expect(detailsButton(page, 'Rohan Mehta')).toHaveCount(0);
   });
 
   test('search is fuzzy: a misspelt name still finds the adviser', async ({ page }) => {
@@ -339,26 +339,26 @@ test.describe('Professionals directory - signed-in listing, filters and change h
 
     await searchBox(page).fill('mehata');
 
-    await expect(historyButton(page, 'Rohan Mehta')).toBeVisible();
-    await expect(historyButton(page, 'Priya Shah')).toHaveCount(0);
+    await expect(detailsButton(page, 'Rohan Mehta')).toBeVisible();
+    await expect(detailsButton(page, 'Priya Shah')).toHaveCount(0);
   });
 
   test('search matches a location, even misspelt', async ({ page }) => {
     await page.goto('/professionals');
 
     await searchBox(page).fill('ahmadabad');
-    await expect(historyButton(page, 'Priya Shah')).toBeVisible();
-    await expect(historyButton(page, 'Rohan Mehta')).toHaveCount(0);
+    await expect(detailsButton(page, 'Priya Shah')).toBeVisible();
+    await expect(detailsButton(page, 'Rohan Mehta')).toHaveCount(0);
 
     await searchBox(page).fill('gujarat');
-    await expect(historyButton(page, 'Priya Shah')).toBeVisible();
+    await expect(detailsButton(page, 'Priya Shah')).toBeVisible();
   });
 
   test('search combines a name word with a location word', async ({ page }) => {
     await page.goto('/professionals');
 
     await searchBox(page).fill('rohan mumbai');
-    await expect(historyButton(page, 'Rohan Mehta')).toBeVisible();
+    await expect(detailsButton(page, 'Rohan Mehta')).toBeVisible();
 
     await searchBox(page).fill('rohan pune');
     await expect(page.getByText('No professionals match your filters.')).toBeVisible();
@@ -369,8 +369,8 @@ test.describe('Professionals directory - signed-in listing, filters and change h
 
     await searchBox(page).fill('other register');
 
-    await expect(historyButton(page, 'Zulu Otherperson')).toBeVisible();
-    await expect(historyButton(page, 'Rohan Mehta')).toHaveCount(0);
+    await expect(detailsButton(page, 'Zulu Otherperson')).toBeVisible();
+    await expect(detailsButton(page, 'Rohan Mehta')).toHaveCount(0);
   });
 
   test('state dropdown is searchable', async ({ page }) => {
@@ -391,8 +391,8 @@ test.describe('Professionals directory - signed-in listing, filters and change h
     await page.getByRole('textbox', { name: 'Search states' }).fill('guj');
     await option(page, 'Gujarat').click();
     await page.keyboard.press('Escape');
-    await expect(historyButton(page, 'Priya Shah')).toBeVisible();
-    await expect(historyButton(page, 'Rohan Mehta')).toHaveCount(0);
+    await expect(detailsButton(page, 'Priya Shah')).toBeVisible();
+    await expect(detailsButton(page, 'Rohan Mehta')).toHaveCount(0);
   });
 
   test('several states can be selected at once', async ({ page }) => {
@@ -401,10 +401,10 @@ test.describe('Professionals directory - signed-in listing, filters and change h
 
     await choose(page, 'State', 'Maharashtra', 'Gujarat');
 
-    await expect(historyButton(page, 'Rohan Mehta')).toBeVisible();
-    await expect(historyButton(page, 'Old Timer')).toBeVisible();
-    await expect(historyButton(page, 'Priya Shah')).toBeVisible();
-    await expect(historyButton(page, 'Zeta Filler 01')).toHaveCount(0);
+    await expect(detailsButton(page, 'Rohan Mehta')).toBeVisible();
+    await expect(detailsButton(page, 'Old Timer')).toBeVisible();
+    await expect(detailsButton(page, 'Priya Shah')).toBeVisible();
+    await expect(detailsButton(page, 'Zeta Filler 01')).toHaveCount(0);
     await expect(filter(page, 'State')).toHaveText('Maharashtra +1');
     await expect(chip(page, 'Maharashtra', 'state')).toBeVisible();
     await expect(chip(page, 'Gujarat', 'state')).toBeVisible();
@@ -429,9 +429,9 @@ test.describe('Professionals directory - signed-in listing, filters and change h
     await option(page, 'Pune').click();
     await page.keyboard.press('Escape');
 
-    await expect(historyButton(page, 'Rohan Mehta')).toBeVisible();
-    await expect(historyButton(page, 'Old Timer')).toBeVisible();
-    await expect(historyButton(page, 'Priya Shah')).toHaveCount(0);
+    await expect(detailsButton(page, 'Rohan Mehta')).toBeVisible();
+    await expect(detailsButton(page, 'Old Timer')).toBeVisible();
+    await expect(detailsButton(page, 'Priya Shah')).toHaveCount(0);
     await expect(filter(page, 'City')).toHaveText('Mumbai +1');
   });
 
@@ -447,7 +447,7 @@ test.describe('Professionals directory - signed-in listing, filters and change h
 
     await expect(chip(page, 'Pune', 'city')).toHaveCount(0);
     await expect(filter(page, 'City')).toHaveText('All cities');
-    await expect(historyButton(page, 'Priya Shah')).toBeVisible();
+    await expect(detailsButton(page, 'Priya Shah')).toBeVisible();
     await expect(page.getByText('Showing 1–1 of 1')).toBeVisible();
   });
 
@@ -458,7 +458,7 @@ test.describe('Professionals directory - signed-in listing, filters and change h
 
     await chip(page, 'Gujarat', 'state').click();
     await expect(chip(page, 'Gujarat', 'state')).toHaveCount(0);
-    await expect(historyButton(page, 'Priya Shah')).toHaveCount(0);
+    await expect(detailsButton(page, 'Priya Shah')).toHaveCount(0);
 
     await filter(page, 'State').click();
     await expect(page.getByText('1 selected')).toBeVisible();
@@ -471,7 +471,7 @@ test.describe('Professionals directory - signed-in listing, filters and change h
 
     await expect(filter(page, 'State')).toHaveText('All states');
     await expect(filtersButton(page)).toHaveText('Filters');
-    await expect(historyButton(page, 'Zeta Filler 01')).toBeVisible();
+    await expect(detailsButton(page, 'Zeta Filler 01')).toBeVisible();
   });
 
   test('the dropdown works from the keyboard', async ({ page }) => {
@@ -485,7 +485,7 @@ test.describe('Professionals directory - signed-in listing, filters and change h
     await page.keyboard.press('Enter');
 
     await expect(option(page, 'Gujarat')).toHaveAttribute('aria-selected', 'true');
-    await expect(historyButton(page, 'Priya Shah')).toBeVisible();
+    await expect(detailsButton(page, 'Priya Shah')).toBeVisible();
 
     await page.keyboard.press('Escape');
     await expect(page.getByRole('listbox')).toHaveCount(0);
@@ -511,12 +511,12 @@ test.describe('Professionals directory - signed-in listing, filters and change h
 
     await choose(page, 'State', 'Maharashtra');
     await searchBox(page).fill('timer');
-    await expect(historyButton(page, 'Old Timer')).toBeVisible();
-    await expect(historyButton(page, 'Rohan Mehta')).toHaveCount(0);
+    await expect(detailsButton(page, 'Old Timer')).toBeVisible();
+    await expect(detailsButton(page, 'Rohan Mehta')).toHaveCount(0);
 
     await searchBox(page).fill('mehta');
-    await expect(historyButton(page, 'Rohan Mehta')).toBeVisible();
-    await expect(historyButton(page, 'Old Timer')).toHaveCount(0);
+    await expect(detailsButton(page, 'Rohan Mehta')).toBeVisible();
+    await expect(detailsButton(page, 'Old Timer')).toHaveCount(0);
 
     await filter(page, 'State').click();
     await option(page, 'Maharashtra').click();
@@ -540,7 +540,7 @@ test.describe('Professionals directory - signed-in listing, filters and change h
   test('clicking a name opens the details panel with no change history, and it closes', async ({ page }) => {
     await page.goto('/professionals');
 
-    await page.getByRole('button', { name: 'View history for Rohan Mehta' }).click();
+    await page.getByRole('button', { name: 'View details for Rohan Mehta' }).click();
 
     await expect(page.getByRole('heading', { name: 'Rohan Mehta' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Change history' })).toHaveCount(0);
@@ -553,7 +553,7 @@ test.describe('Professionals directory - signed-in listing, filters and change h
 
   test('the whole row is clickable, but links inside it keep their own behaviour', async ({ page }) => {
     await page.goto('/professionals');
-    const row = page.getByRole('row').filter({ has: historyButton(page, 'Rohan Mehta') });
+    const row = page.getByRole('row').filter({ has: detailsButton(page, 'Rohan Mehta') });
     await expect(row).toHaveCSS('cursor', 'pointer');
 
     await row.getByText('Mumbai, Maharashtra').click();
@@ -579,7 +579,7 @@ test.describe('Professionals directory - signed-in listing, filters and change h
     await page.getByRole('button', { name: 'Retry' }).click();
 
     await expect(page.getByText('Could not load professionals')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'View history for Rohan Mehta' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'View details for Rohan Mehta' })).toBeVisible();
   });
 
   test('being rate limited tells the user to wait', async ({ page }) => {
@@ -599,7 +599,7 @@ test.describe('Professionals directory - signed-in listing, filters and change h
     });
     await page.goto('/professionals');
 
-    await page.getByRole('button', { name: 'View history for Rohan Mehta' }).click();
+    await page.getByRole('button', { name: 'View details for Rohan Mehta' }).click();
 
     await expect(page.getByRole('heading', { name: 'Rohan Mehta' })).toBeVisible();
     await expect(page.getByRole('dialog').getByRole('alert')).toHaveCount(0);
@@ -624,11 +624,11 @@ test.describe('Professionals directory - signed-in listing, filters and change h
 
     await filter(page, 'NRI signals').selectOption('high');
     await expect(page.getByText('Showing 1–1 of 1')).toBeVisible();
-    await expect(historyButton(page, 'Rohan Mehta')).toBeVisible();
+    await expect(detailsButton(page, 'Rohan Mehta')).toBeVisible();
 
     await filter(page, 'NRI signals').selectOption('medium');
     await expect(page.getByText('Showing 1–2 of 2')).toBeVisible();
-    await expect(historyButton(page, 'Priya Shah')).toBeVisible();
+    await expect(detailsButton(page, 'Priya Shah')).toBeVisible();
 
     await page.getByRole('button', { name: 'Remove NRI: medium or higher NRI filter' }).click();
     await expect(page.getByText(`Showing 1–25 of ${TOTAL}`)).toBeVisible();
@@ -665,7 +665,7 @@ test.describe('Professionals directory - signed-in listing, filters and change h
     await page.goto('/professionals');
     await searchBox(page).fill('Zulu Otherperson');
 
-    await historyButton(page, 'Zulu Otherperson').click();
+    await detailsButton(page, 'Zulu Otherperson').click();
 
     await expect(page.getByRole('region', { name: 'NRI signals' })).toHaveCount(0);
   });
@@ -694,7 +694,7 @@ test.describe('Professionals directory - signed-in listing, filters and change h
       'https://example.test/list'
     );
     await expect(listingOnly(page).getByText('No further details found')).toBeVisible();
-    await expect(historyButton(page, 'Found Online Advisers')).toBeVisible();
+    await expect(detailsButton(page, 'Found Online Advisers')).toBeVisible();
     await expect(unverifiedTag(page)).toHaveCount(2);
   });
 
@@ -703,7 +703,7 @@ test.describe('Professionals directory - signed-in listing, filters and change h
     await expect(page.getByRole('columnheader', { name: 'Registration no.' })).toHaveCount(0);
     await expect(page.getByText('INA900000001')).toHaveCount(0);
 
-    await historyButton(page, 'Rohan Mehta').click();
+    await detailsButton(page, 'Rohan Mehta').click();
     const panel = page.getByRole('dialog');
     await expect(panel.getByText('910000000001')).toBeVisible();
     const registration = panel.getByText('Registration', { exact: true });
@@ -716,7 +716,7 @@ test.describe('Professionals directory - signed-in listing, filters and change h
 
     await searchBox(page).fill('Google Maps');
     await expect(page.getByText('Showing 1–2 of 2')).toBeVisible();
-    await historyButton(page, 'Found Online Advisers').click();
+    await detailsButton(page, 'Found Online Advisers').click();
     await expect(page.getByRole('dialog').getByText('Registration', { exact: true })).toHaveCount(0);
     await expect(page.getByText('GP-e2e-2')).toHaveCount(0);
   });
@@ -725,7 +725,7 @@ test.describe('Professionals directory - signed-in listing, filters and change h
     await page.goto('/professionals');
     await searchBox(page).fill('Rohan Mehta');
 
-    await expect(historyButton(page, 'Rohan Mehta')).toBeVisible();
+    await expect(detailsButton(page, 'Rohan Mehta')).toBeVisible();
     await expect(listingOnly(page)).toHaveCount(0);
     await expect(unverifiedTag(page)).toHaveCount(0);
   });
@@ -741,7 +741,7 @@ test.describe('Professionals directory - signed-in listing, filters and change h
   test('the side panel names the source in its header but has no source link for register rows', async ({ page }) => {
     await page.goto('/professionals');
     await searchBox(page).fill('Rohan Mehta');
-    await historyButton(page, 'Rohan Mehta').click();
+    await detailsButton(page, 'Rohan Mehta').click();
 
     await expect(page.getByText('Published by')).toHaveCount(0);
     const panel = page.getByRole('dialog');

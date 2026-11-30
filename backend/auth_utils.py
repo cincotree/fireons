@@ -7,6 +7,7 @@ from jose import JWTError, jwt
 from pydantic import BaseModel
 
 from app_config import get_app_settings
+from database.models import User
 
 
 ADMIN_AUDIENCE = "admin"
@@ -46,11 +47,20 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     else:
         expire = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
 
-    if "aud" not in to_encode and "auth_time" not in to_encode:
-        to_encode["auth_time"] = int(datetime.now(timezone.utc).timestamp())
     to_encode.update({"exp": expire})
     encoded_jwt = jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
     return encoded_jwt
+
+
+def create_user_token(user: User, auth_time: Optional[int] = None) -> str:
+    return create_access_token(
+        {
+            "sub": user.id,
+            "username": user.username,
+            "email": user.email,
+            "auth_time": auth_time or int(datetime.now(timezone.utc).timestamp()),
+        }
+    )
 
 
 def create_admin_token(admin_id: str, username: str) -> str:

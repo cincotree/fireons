@@ -1,10 +1,11 @@
 import pytest
+from sqlalchemy.exc import IntegrityError
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import app
-from auth_utils import create_access_token
+from auth_utils import create_user_token
 from database.models import User
 from database.session import get_session
 from usernames import generate_available_username, is_valid_username, random_username
@@ -30,7 +31,7 @@ async def client(session: AsyncSession):
 
 
 def headers_for(user: User) -> dict:
-    token = create_access_token(data={"sub": user.id, "username": user.username, "email": user.email})
+    token = create_user_token(user)
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -109,3 +110,11 @@ async def test_username_endpoints_require_auth(client, method, path):
     kwargs = {"json": {"username": "SomeName"}} if method == "put" else {}
     response = await getattr(client, method)(path, **kwargs)
     assert response.status_code in (401, 403)
+
+
+@pytest.mark.asyncio
+async def test_the_database_refuses_usernames_that_differ_only_by_case(session, member):
+    session.add(User(email="clash@example.com", username=member.username.lower()))
+
+    with pytest.raises(IntegrityError):
+        await session.flush()

@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import oauth_providers
 from app_config import AppSettings, get_app_settings
-from auth_utils import create_access_token
+from auth_utils import create_user_token
 from database.models import OAuthIdentity, User
 from database.session import get_session
 from oauth_providers import OAuthError, OAuthProfile
@@ -63,7 +63,7 @@ def _failure(settings: AppSettings, code: str) -> RedirectResponse:
 
 
 def _success(settings: AppSettings, user: User) -> RedirectResponse:
-    token = create_access_token(data={"sub": user.id, "username": user.username, "email": user.email})
+    token = create_user_token(user)
     response = RedirectResponse(f"{settings.frontend_url.rstrip('/')}/auth/callback/#token={token}", status_code=302)
     response.delete_cookie(NONCE_COOKIE, path="/")
     return response

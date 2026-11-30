@@ -106,6 +106,7 @@ The buttons only show for a provider when both its id and secret are set. See `d
 | --- | --- | --- |
 | `NEXT_PUBLIC_API_BASE_URL` | none (required) | Backend URL, for example `http://localhost:8000` or `https://api.fireons.com`. |
 | `NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL` | empty | Contact line in the net worth notice. |
+| `NEXT_DIST_DIR` | `.next` | Build output folder. `e2e-tests/start-frontend.sh` sets `.next-e2e` so an e2e run never overwrites a running dev server's `.next`. With `output: "export"` this folder is also the exported site that the e2e server serves. |
 
 The website URL (the Fireons logo link) and the domain of the `fireons_user` cookie that lets the website show who is signed in are constants in `frontend/src/utils/siteUrls.ts`, derived from `NEXT_PUBLIC_API_BASE_URL`: a localhost API means local development (website `http://localhost:3001`, host-only cookie), anything else is production (`https://www.fireons.com`, cookie domain `.fireons.com`).
 

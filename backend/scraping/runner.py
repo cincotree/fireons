@@ -4,6 +4,7 @@ import zlib
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 
+import psycopg
 from sqlalchemy import text, update
 from sqlalchemy.exc import DBAPIError
 
@@ -61,7 +62,7 @@ async def run_source(
         try:
             return await _run_locked(source_key, trigger, client, settings, today, source)
         except DBAPIError as exc:
-            if attempt == DB_ATTEMPTS or not (exc.connection_invalidated or _is_connection_loss(exc)):
+            if attempt == DB_ATTEMPTS or not _is_connection_loss(exc):
                 raise
             logger.warning("database connection lost (attempt %s of %s): %s", attempt, DB_ATTEMPTS, exc)
             await get_engine().dispose()
@@ -70,7 +71,9 @@ async def run_source(
 
 
 def _is_connection_loss(exc: DBAPIError) -> bool:
-    return "server closed the connection" in str(exc) or "connection is closed" in str(exc).lower()
+    if exc.connection_invalidated:
+        return True
+    return isinstance(exc.orig, psycopg.OperationalError) and (exc.orig.sqlstate or "08").startswith("08")
 
 
 async def _run_locked(

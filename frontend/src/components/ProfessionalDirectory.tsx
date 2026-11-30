@@ -18,7 +18,7 @@ import {
 import { Monogram } from "@/components/Monogram";
 import { MultiSelect } from "@/components/MultiSelect";
 import { NriBadge } from "@/components/NriBadge";
-import { RegistrationHistoryModal } from "@/components/RegistrationHistoryModal";
+import { RegistrationDetailsPanel } from "@/components/RegistrationDetailsPanel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { authFetch, getBaseHttpUrl } from "@/utils/api";
 import { Facets, Registration, RegistrationPage } from "@/types/professionals";
@@ -386,7 +386,7 @@ export function ProfessionalDirectory() {
                           <button
                             type="button"
                             onClick={() => setSelected(registration)}
-                            aria-label={`View history for ${registration.name}`}
+                            aria-label={`View details for ${registration.name}`}
                             className="group inline-flex max-w-full items-center gap-1 rounded text-left text-[15px] font-semibold text-[#12211D] hover:text-[#0E6B57] group-hover/row:text-[#0E6B57] group-hover/row:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E6B57]"
                           >
                             <span className="break-words">{registration.name}</span>
@@ -514,7 +514,7 @@ export function ProfessionalDirectory() {
         </nav>
       </main>
 
-      <RegistrationHistoryModal registration={selected} onClose={() => setSelected(null)} />
+      <RegistrationDetailsPanel registration={selected} onClose={() => setSelected(null)} />
     </div>
   );
 }

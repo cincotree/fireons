@@ -93,22 +93,3 @@ export interface Facets {
   profession_types: string[];
 }
 
-export interface FieldChange {
-  field: string;
-  previous: unknown;
-  current: unknown;
-}
-
-export interface RegistrationVersion {
-  id: string;
-  scraped_at: string;
-  content_hash: string;
-  is_initial: boolean;
-  changes: FieldChange[];
-  snapshot: Record<string, unknown>;
-}
-
-export interface RegistrationHistory {
-  registration_id: string;
-  versions: RegistrationVersion[];
-}

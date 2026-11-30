@@ -59,9 +59,7 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <JoinLink className="text-gray-400 hover:text-white transition-colors">
-                  Join Fireons
-                </JoinLink>
+                <JoinLink className="text-gray-400 hover:text-white transition-colors" />
               </li>
             </ul>
           </div>

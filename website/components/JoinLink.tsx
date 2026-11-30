@@ -1,18 +1,17 @@
 'use client';
 
-import { Children, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { appRoutes } from '@/lib/config';
 import { useSignedInUsername } from '@/lib/useSignedInUsername';
 
-const JOIN_LABEL = 'Join Fireons';
-
-export default function JoinLink({ className, children }: { className?: string; children: ReactNode }) {
+export default function JoinLink({ className, children }: { className?: string; children?: ReactNode }) {
   const username = useSignedInUsername();
 
   if (!username) {
     return (
       <Link href={appRoutes.join} className={className}>
+        Join Fireons
         {children}
       </Link>
     );
@@ -20,9 +19,8 @@ export default function JoinLink({ className, children }: { className?: string; 
 
   return (
     <a href={appRoutes.app} className={className}>
-      {Children.map(children, (child) =>
-        typeof child === 'string' && child.trim() === JOIN_LABEL ? 'Open app' : child
-      )}
+      Open app
+      {children}
     </a>
   );
 }

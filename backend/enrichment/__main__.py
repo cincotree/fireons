@@ -11,7 +11,6 @@ from enrichment.website_finder import find_websites
 from scraping.config import get_scrape_settings
 
 
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m enrichment")
     commands = parser.add_subparsers(dest="command", required=True)

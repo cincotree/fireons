@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import app
 from app_config import get_app_settings
-from auth_utils import create_access_token, decode_token
+from auth_utils import create_access_token, create_user_token, decode_token
 from database.models import User
 from database.session import get_session
 
@@ -34,9 +34,8 @@ async def client(session: AsyncSession):
     app.dependency_overrides.clear()
 
 
-def token_for(member: User, **extra) -> str:
-    claims = {"sub": member.id, "username": member.username, "email": member.email, **extra}
-    return create_access_token(data=claims)
+def token_for(member: User, auth_time: int | None = None) -> str:
+    return create_user_token(member, auth_time)
 
 
 def bearer(token: str) -> dict:

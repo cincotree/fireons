@@ -280,9 +280,7 @@ export default function Features() {
             Join Fireons today and start your journey to financial independence
           </p>
           <JoinLink
-            className="inline-block bg-amber-500 text-white px-8 py-4 rounded-lg text-lg font-semibold hover:bg-amber-600 transition-colors shadow-lg">
-            Join Fireons
-          </JoinLink>
+            className="inline-block bg-amber-500 text-white px-8 py-4 rounded-lg text-lg font-semibold hover:bg-amber-600 transition-colors shadow-lg" />
         </div>
       </section>
     </div>

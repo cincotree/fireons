@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app_config import get_app_settings
-from auth_utils import Token, create_access_token, decode_token
+from auth_utils import Token, TokenData, create_user_token, decode_token
 from database.models import User
 from database.session import get_session
 from usernames import generate_available_username, is_valid_username, username_taken
@@ -30,20 +30,21 @@ class UserResponse(BaseModel):
         from_attributes = True
 
 
-async def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security),
-    session: AsyncSession = Depends(get_session)
-) -> User:
-    token = credentials.credentials
-    token_data = decode_token(token)
-
+def get_token_data(credentials: HTTPAuthorizationCredentials = Depends(security)) -> TokenData:
+    token_data = decode_token(credentials.credentials)
     if token_data is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Could not validate credentials",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    return token_data
 
+
+async def get_current_user(
+    token_data: TokenData = Depends(get_token_data),
+    session: AsyncSession = Depends(get_session)
+) -> User:
     result = await session.execute(
         select(User).where(User.id == token_data.user_id)
     )
@@ -66,25 +67,18 @@ async def get_current_user_info(
     return current_user
 
 
-class UsernameRequest(BaseModel):
+class UsernameBody(BaseModel):
     username: str
 
 
-class UsernameSuggestion(BaseModel):
-    username: str
-
-
-@router.get("/username/suggestion", response_model=UsernameSuggestion)
-async def suggest_username(
-    current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_session),
-):
-    return UsernameSuggestion(username=await generate_available_username(session))
+@router.get("/username/suggestion", response_model=UsernameBody, dependencies=[Depends(get_current_user)])
+async def suggest_username(session: AsyncSession = Depends(get_session)):
+    return UsernameBody(username=await generate_available_username(session))
 
 
 @router.put("/username", response_model=UserResponse)
 async def change_username(
-    body: UsernameRequest,
+    body: UsernameBody,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
@@ -107,24 +101,15 @@ async def change_username(
 
 @router.post("/refresh", response_model=Token)
 async def refresh_token(
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    token_data: TokenData = Depends(get_token_data),
     current_user: User = Depends(get_current_user),
 ):
-    token_data = decode_token(credentials.credentials)
     now = int(datetime.now(timezone.utc).timestamp())
-    auth_time = token_data.auth_time if token_data and token_data.auth_time else now
+    auth_time = token_data.auth_time or now
     if now - auth_time > get_app_settings().session_max_days * 86400:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Session expired, please sign in again",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    access_token = create_access_token(
-        data={
-            "sub": current_user.id,
-            "username": current_user.username,
-            "email": current_user.email,
-            "auth_time": auth_time,
-        }
-    )
-    return Token(access_token=access_token, token_type="bearer")
+    return Token(access_token=create_user_token(current_user, auth_time), token_type="bearer")

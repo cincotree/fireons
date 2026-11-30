@@ -1,7 +1,8 @@
+import psycopg
 import pytest
 import pytest_asyncio
 from sqlalchemy import func, select, text
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import database.session as database_session
@@ -173,7 +174,7 @@ async def test_unknown_source_key_is_rejected():
 
 
 def connection_loss():
-    return OperationalError("SELECT 1", {}, Exception("consuming input failed: server closed the connection unexpectedly"))
+    return OperationalError("SELECT 1", {}, psycopg.OperationalError("consuming input failed: server closed the connection unexpectedly"))
 
 
 @pytest.fixture
@@ -223,11 +224,11 @@ async def test_other_database_errors_are_not_retried(engine, monkeypatch, no_ret
 
     async def broken(*args, **kwargs):
         calls.append(1)
-        raise OperationalError("SELECT 1", {}, Exception("permission denied for table data_sources"))
+        raise ProgrammingError("SELECT 1", {}, psycopg.errors.InsufficientPrivilege("permission denied for table data_sources"))
 
     monkeypatch.setattr(scraping_runner, "_execute", broken)
 
-    with pytest.raises(OperationalError):
+    with pytest.raises(ProgrammingError):
         await scrape(GOOD_RECORDS)
 
     assert len(calls) == 1

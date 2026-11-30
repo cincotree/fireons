@@ -30,7 +30,7 @@ function DetailRow({ icon, label, children }: { icon: React.ReactNode; label: st
   );
 }
 
-export function RegistrationHistoryModal({ registration, onClose }: Props) {
+export function RegistrationDetailsPanel({ registration, onClose }: Props) {
   const [nriDetail, setNriDetail] = useState<NriDetail | null>(null);
   const [nriError, setNriError] = useState<string | null>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -83,13 +83,13 @@ export function RegistrationHistoryModal({ registration, onClose }: Props) {
       <aside
         role="dialog"
         aria-modal="true"
-        aria-labelledby="history-title"
+        aria-labelledby="details-title"
         className="panel-slide-in relative flex h-full w-full max-w-lg flex-col bg-white shadow-2xl"
       >
         <header className="flex items-start gap-4 border-b border-[#DCE5E1] px-6 py-5">
           <Monogram name={registration.name} size="lg" />
           <div className="min-w-0 flex-1">
-            <h2 id="history-title" className="text-lg font-semibold leading-snug text-[#12211D]">
+            <h2 id="details-title" className="text-lg font-semibold leading-snug text-[#12211D]">
               {registration.name}
             </h2>
             {registration.verification === "unverified" && (

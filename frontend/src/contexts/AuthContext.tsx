@@ -61,8 +61,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         inFlight = false;
       }
     };
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void refreshOnActivity();
+    const onVisible = async () => {
+      if (document.visibilityState !== "visible") return;
+      await refreshOnActivity();
+      fetchCurrentUser().catch((error) => console.error("Auth check failed:", error));
     };
     const events = ["pointerdown", "keydown", "focus"] as const;
     events.forEach((name) => window.addEventListener(name, refreshOnActivity));
@@ -72,16 +74,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       events.forEach((name) => window.removeEventListener(name, refreshOnActivity));
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [user]);
-
-  useEffect(() => {
-    if (!user) return;
-    const checkOnReturn = () => {
-      if (document.visibilityState !== "visible") return;
-      fetchCurrentUser().catch((error) => console.error("Auth check failed:", error));
-    };
-    document.addEventListener("visibilitychange", checkOnReturn);
-    return () => document.removeEventListener("visibilitychange", checkOnReturn);
   }, [user]);
 
   const checkAuth = async () => {

@@ -30,19 +30,17 @@ export default function Navigation() {
               </span>
             </a>
             {isAuthenticated && (
-              <Link href="/professionals" className={linkClass("/professionals")}>
-                Find professionals
-              </Link>
-            )}
-            {isAuthenticated && (
-              <Link href="/networth" className={linkClass("/networth")}>
-                Net Worth
-              </Link>
-            )}
-            {isAuthenticated && (
-              <Link href="/privacy" className={linkClass("/privacy")}>
-                Privacy
-              </Link>
+              <>
+                <Link href="/professionals" className={linkClass("/professionals")}>
+                  Find professionals
+                </Link>
+                <Link href="/networth" className={linkClass("/networth")}>
+                  Net Worth
+                </Link>
+                <Link href="/privacy" className={linkClass("/privacy")}>
+                  Privacy
+                </Link>
+              </>
             )}
           </div>
 

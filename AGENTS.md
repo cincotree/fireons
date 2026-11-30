@@ -112,7 +112,7 @@ Full design rationale lives in `backend/ingestion/README.md` - read it before ch
 
 ## Database Migrations and Extensions
 
-Alembic owns the schema and the app never creates tables (see Deployment settings). Migration `0001` is the baseline; `0002` adds invites (no longer used by the app); `0003` adds the registry tables and the `pg_trgm` extension.
+Alembic owns the schema and the app never creates tables (see Environment Variables). Migration `0001` is the baseline; `0002` adds invites (no longer used by the app); `0003` adds the registry tables and the `pg_trgm` extension.
 
 - `make migrate` (`cd backend && uv run alembic upgrade head`) - apply migrations. Required before first run, after pulling new migrations, and as a release step in deployment.
 - Changing `database/models.py` requires a migration: `uv run alembic revision --autogenerate -m "description"`, review it, commit it with the model change. `tests/test_migrations.py` fails if models and migrations drift apart.
@@ -237,44 +237,8 @@ npm run test:ui             # interactive Playwright UI
 
 The complete list of every variable (backend, app frontend, website, deploy, e2e) is in `docs/environment-variables.md`. Add any new variable there, in the matching `.env*.sample`, and in the workflow that builds it.
 
-### Backend `.env` (`cp .env.sample .env`; `SECRET_KEY` and `DATABASE_URL` are required)
-```bash
-# Database
-DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/fireons_development
+Required, with no default: backend `SECRET_KEY` and `DATABASE_URL` (the app will not start without them; copy `backend/.env.sample` to `backend/.env`) and frontend `NEXT_PUBLIC_API_BASE_URL` (copy `frontend/.env.local.sample`). Everything else is optional and defaults to local development behavior.
 
-# Authentication
-SECRET_KEY=your-secret-key-change-this-in-production
-ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=30
-
-# Ingestion pipeline (backend/ingestion/config.py)
-OPENROUTER_API_KEY=
-OPENROUTER_MODEL=anthropic/claude-sonnet-5  # any OpenRouter model slug that supports forced tool calls
-```
-
-### Deployment settings (`backend/app_config.py`, `backend/database/config.py`)
-Every environment is configured the same way, through env vars (locally from `.env`). `SECRET_KEY` and `DATABASE_URL` have no default and the app will not start without them. Everything else is optional and defaults to local dev behavior:
-```bash
-CORS_ORIGINS=http://localhost:3000,http://localhost:3020   # comma-separated
-INGESTION_TEST_ENABLED=true                    # mounts the /ingestion-test debug router
-INGESTION_ENABLED=true                         # false makes /ingestion/* return 503
-DATABASE_URL=postgresql+psycopg://...          # used exactly as given by the app and Alembic (add ?sslmode=require for Neon)
-DB_NULL_POOL=false                             # NullPool instead of QueuePool (Lambda)
-EXCHANGE_RATE_SYNC_ENABLED=true                # in-process APScheduler job
-```
 The schema comes from Alembic only; the app never creates tables. Run `uv run alembic upgrade head` before starting a fresh database (`make backend` and the e2e runner do this).
 
 When `APP_ENV` is set (e.g. `APP_ENV=production` on the Lambda), settings missing from the environment are read from the AWS Secrets Manager secret `fireons/<APP_ENV>`, a JSON object such as `{"SECRET_KEY": ..., "DATABASE_URL": ..., "OPENROUTER_API_KEY": ...}` (`backend/secrets_source.py`). Env vars and `.env` take precedence. Locally `APP_ENV` is unset and nothing calls AWS.
-
-### Scraper settings (optional, backend `.env`)
-```env
-SCRAPE_MIN_INTERVAL_SECONDS=3.0
-SCRAPE_MAX_RETRIES=4
-SCRAPE_SCHEDULE_CRON=0 3 * * sun
-SCRAPE_SCHEDULE_TIMEZONE=Asia/Kolkata
-```
-
-### Frontend `.env.local` (required)
-```bash
-NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
-```
