@@ -4,7 +4,7 @@ import { FormEvent, useState } from "react";
 import { RequireAuth } from "@/components/RequireAuth";
 import Glyph from "@/components/Glyph";
 import { useAuth } from "@/contexts/AuthContext";
-import { getBaseHttpUrl } from "@/utils/api";
+import { authFetch, getBaseHttpUrl } from "@/utils/api";
 
 const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,20}$/;
 
@@ -15,12 +15,9 @@ function ClaimUsername() {
   const [busy, setBusy] = useState(false);
 
   const request = (path: string, init?: RequestInit) =>
-    fetch(`${getBaseHttpUrl()}/api/auth/${path}`, {
+    authFetch(`${getBaseHttpUrl()}/api/auth/${path}`, {
       ...init,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${localStorage.getItem("token")}`,
-      },
+      headers: { "Content-Type": "application/json" },
     });
 
   const shuffle = async () => {

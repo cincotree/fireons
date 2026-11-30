@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getBaseHttpUrl } from "@/utils/api";
+import { authFetch, getBaseHttpUrl } from "@/utils/api";
 
 const POLL_INTERVAL_MS = 2000;
 
@@ -29,9 +29,14 @@ interface FileCheckResult {
 interface StatementImportFlowProps {
   embedded?: boolean;
   onImported?: () => void;
+  onRunSucceeded?: () => void;
 }
 
-export function StatementImportFlow({ embedded = false, onImported }: StatementImportFlowProps) {
+export function StatementImportFlow({
+  embedded = false,
+  onImported,
+  onRunSucceeded,
+}: StatementImportFlowProps) {
   const [files, setFiles] = useState<File[]>([]);
   const [checkResults, setCheckResults] = useState<FileCheckResult[] | null>(null);
   const [passwordByFilename, setPasswordByFilename] = useState<Record<string, string>>({});
@@ -42,9 +47,12 @@ export function StatementImportFlow({ embedded = false, onImported }: StatementI
   const [run, setRun] = useState<IngestionRunResponse | null>(null);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const addMoreInputRef = useRef<HTMLInputElement | null>(null);
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       if (pollIntervalRef.current) {
         clearInterval(pollIntervalRef.current);
       }
@@ -62,14 +70,12 @@ export function StatementImportFlow({ embedded = false, onImported }: StatementI
 
   const checkFiles = async (candidates: File[]): Promise<FileCheckResult[]> => {
     const baseUrl = getBaseHttpUrl();
-    const token = localStorage.getItem("token");
 
     const formData = new FormData();
     candidates.forEach((file) => formData.append("files", file));
 
-    const response = await fetch(`${baseUrl}/api/ingestion/check`, {
+    const response = await authFetch(`${baseUrl}/api/ingestion/check`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
       body: formData,
     });
 
@@ -143,19 +149,22 @@ export function StatementImportFlow({ embedded = false, onImported }: StatementI
   };
 
   const pollRun = async (runId: string) => {
+    if (!isMountedRef.current) {
+      return;
+    }
     const baseUrl = getBaseHttpUrl();
-    const token = localStorage.getItem("token");
 
     pollIntervalRef.current = setInterval(async () => {
       try {
-        const response = await fetch(`${baseUrl}/api/ingestion/runs/${runId}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const response = await authFetch(`${baseUrl}/api/ingestion/runs/${runId}`);
         const data: IngestionRunResponse = await response.json();
         if (!response.ok) {
           throw new Error((data as unknown as { detail?: string }).detail || "Could not check import status");
         }
         setRun(data);
+        if (data.status === "succeeded") {
+          onRunSucceeded?.();
+        }
         if (data.status === "succeeded" || data.status === "failed") {
           if (pollIntervalRef.current) {
             clearInterval(pollIntervalRef.current);
@@ -183,7 +192,6 @@ export function StatementImportFlow({ embedded = false, onImported }: StatementI
     setIsSubmitting(true);
     try {
       const baseUrl = getBaseHttpUrl();
-      const token = localStorage.getItem("token");
 
       const formData = new FormData();
       files.forEach((file) => formData.append("files", file));
@@ -195,9 +203,8 @@ export function StatementImportFlow({ embedded = false, onImported }: StatementI
       }
       formData.append("passwords", JSON.stringify(passwordsPayload));
 
-      const response = await fetch(`${baseUrl}/api/ingestion/upload`, {
+      const response = await authFetch(`${baseUrl}/api/ingestion/upload`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
         body: formData,
       });
 
