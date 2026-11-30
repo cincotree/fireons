@@ -4,9 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import Glyph from "@/components/Glyph";
+import { websiteUrl } from "@/utils/siteUrls";
 import FlameLogo from "@/components/FlameLogo";
-
-const WEBSITE_URL = (process.env.NEXT_PUBLIC_WEBSITE_URL || "https://www.fireons.com").replace(/\/$/, "");
 
 export default function Navigation() {
   const pathname = usePathname();
@@ -24,7 +23,7 @@ export default function Navigation() {
       <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
           <div className="flex items-center gap-4">
-            <a href={WEBSITE_URL} className="flex items-center gap-1 group mr-4">
+            <a href={websiteUrl()} className="flex items-center gap-1 group mr-4">
               <FlameLogo className="h-7 w-7 flex-shrink-0" />
               <span className="text-2xl font-bold bg-gradient-to-r from-slate-900 to-slate-700 bg-clip-text text-transparent group-hover:from-cyan-600 group-hover:to-cyan-700 transition-all">
                 Fireons

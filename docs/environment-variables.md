@@ -105,11 +105,11 @@ The buttons only show for a provider when both its id and secret are set. See `d
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `NEXT_PUBLIC_API_BASE_URL` | none (required) | Backend URL, for example `http://localhost:8000` or `https://api.fireons.com`. |
-| `NEXT_PUBLIC_WEBSITE_URL` | `https://www.fireons.com` | Where the Fireons logo links to. Locally `http://localhost:3001`. |
-| `NEXT_PUBLIC_COOKIE_DOMAIN` | unset | Domain of the `fireons_user` cookie (the username only, no token) that lets the website show who is signed in. Set to `.fireons.com` in production so app.fireons.com and www.fireons.com share it. Leave unset locally: cookies are shared across localhost ports. If unset in production, the website will not show the signed-in username. |
 | `NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL` | empty | Contact line in the net worth notice. |
 
-Production: set these as GitHub environment variables (`production` environment). `release.yml` passes `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL`, `NEXT_PUBLIC_WEBSITE_URL` and `NEXT_PUBLIC_COOKIE_DOMAIN` to the frontend build. `NEXT_PUBLIC_API_BASE_URL` also comes from `terraform output -json github_environment_variables`.
+The website URL (the Fireons logo link) and the domain of the `fireons_user` cookie that lets the website show who is signed in are constants in `frontend/src/utils/siteUrls.ts`, derived from `NEXT_PUBLIC_API_BASE_URL`: a localhost API means local development (website `http://localhost:3001`, host-only cookie), anything else is production (`https://www.fireons.com`, cookie domain `.fireons.com`).
+
+Production: set these as GitHub environment variables (`production` environment). `release.yml` passes `NEXT_PUBLIC_API_BASE_URL` and `NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL` to the frontend build. `NEXT_PUBLIC_API_BASE_URL` also comes from `terraform output -json github_environment_variables`.
 
 ## Marketing website (`website/`, all build time)
 

@@ -1,8 +1,10 @@
+import { sharedCookieDomain } from "@/utils/siteUrls";
+
 const COOKIE_NAME = "fireons_user";
 const MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
 function attributes(): string {
-  const domain = process.env.NEXT_PUBLIC_COOKIE_DOMAIN;
+  const domain = sharedCookieDomain();
   const secure = window.location.protocol === "https:" ? "; Secure" : "";
   return `; Path=/; SameSite=Lax${domain ? `; Domain=${domain}` : ""}${secure}`;
 }
