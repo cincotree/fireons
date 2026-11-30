@@ -1,4 +1,3 @@
-import re
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import AsyncIterator, Optional
@@ -14,17 +13,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import oauth_providers
 from app_config import AppSettings, get_app_settings
-from auth_utils import create_access_token
+from auth_utils import create_user_token
 from database.models import OAuthIdentity, User
 from database.session import get_session
 from oauth_providers import OAuthError, OAuthProfile
+from usernames import generate_available_username
 
 router = APIRouter(prefix="/auth", tags=["oauth"])
 
 STATE_MINUTES = 10
 NONCE_COOKIE = "oauth_nonce"
 STATE_TYPE = "oauth_state"
-USERNAME_MAX = 40
 
 
 async def get_oauth_http_client() -> AsyncIterator[httpx.AsyncClient]:
@@ -64,23 +63,10 @@ def _failure(settings: AppSettings, code: str) -> RedirectResponse:
 
 
 def _success(settings: AppSettings, user: User) -> RedirectResponse:
-    token = create_access_token(data={"sub": user.id, "username": user.username, "email": user.email})
+    token = create_user_token(user)
     response = RedirectResponse(f"{settings.frontend_url.rstrip('/')}/auth/callback/#token={token}", status_code=302)
     response.delete_cookie(NONCE_COOKIE, path="/")
     return response
-
-
-async def _unique_username(session: AsyncSession, hint: Optional[str]) -> str:
-    base = re.sub(r"[^a-z0-9_]+", "", (hint or "").lower())[:USERNAME_MAX]
-    if len(base) < 3:
-        base = "member"
-    candidate = base
-    for _ in range(20):
-        taken = await session.scalar(select(User.id).where(User.username == candidate))
-        if taken is None:
-            return candidate
-        candidate = f"{base}{secrets.token_hex(2)}"
-    return f"{base}{secrets.token_hex(6)}"
 
 
 @router.get("/providers")
@@ -130,7 +116,7 @@ async def _resolve_user(session: AsyncSession, profile: OAuthProfile) -> User | 
 
     user = User(
         email=trusted_email,
-        username=await _unique_username(session, profile.username_hint),
+        username=await generate_available_username(session),
         full_name=profile.name,
         primary_currency="USD",
     )

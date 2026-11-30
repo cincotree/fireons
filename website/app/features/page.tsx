@@ -1,6 +1,5 @@
-import Link from 'next/link';
 import { Metadata } from 'next';
-import { appRoutes } from '@/lib/config';
+import JoinLink from '@/components/JoinLink';
 
 export const metadata: Metadata = {
   title: 'Features - Fireons',
@@ -280,12 +279,8 @@ export default function Features() {
           <p className="text-xl text-blue-100 mb-8">
             Join Fireons today and start your journey to financial independence
           </p>
-          <Link
-            href={appRoutes.join}
-            className="inline-block bg-amber-500 text-white px-8 py-4 rounded-lg text-lg font-semibold hover:bg-amber-600 transition-colors shadow-lg"
-          >
-            Join Fireons
-          </Link>
+          <JoinLink
+            className="inline-block bg-amber-500 text-white px-8 py-4 rounded-lg text-lg font-semibold hover:bg-amber-600 transition-colors shadow-lg" />
         </div>
       </section>
     </div>

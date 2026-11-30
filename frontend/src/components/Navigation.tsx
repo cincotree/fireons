@@ -3,89 +3,69 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
-import { User } from "lucide-react";
+import Glyph from "@/components/Glyph";
+import { websiteUrl } from "@/utils/siteUrls";
+import FlameLogo from "@/components/FlameLogo";
 
 export default function Navigation() {
   const pathname = usePathname();
   const { user, isAuthenticated, logout } = useAuth();
 
+  const linkClass = (href: string) =>
+    `px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+      pathname === href || pathname === `${href}/`
+        ? "text-cyan-700 bg-cyan-50"
+        : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+    }`;
+
   return (
-    <nav className="bg-gray-800 border-b border-gray-600">
-      <div className="max-w-7xl mx-auto px-6 py-2.5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1">
-            <Link
-              href="/"
-              className="flex items-center gap-1 text-lg font-bold text-white hover:text-gray-300 transition-colors mr-8"
-            >
-              <svg viewBox="0 0 24 24" className="h-6 w-6 flex-shrink-0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <defs>
-                  <linearGradient id="navLogoGradient" x1="0" y1="1" x2="0" y2="0">
-                    <stop offset="0" stopColor="#0f172a" />
-                    <stop offset="0.55" stopColor="#0891b2" />
-                    <stop offset="1" stopColor="#67e8f9" />
-                  </linearGradient>
-                </defs>
-                <polygon points="12,2 16,7 14,10 18,14 15,19 12,22 9,19 6,14 10,10 8,7" fill="url(#navLogoGradient)" />
-              </svg>
-              Fireons
-            </Link>
-            <Link
-              href="/professionals"
-              className={`px-4 py-1.5 text-sm font-medium transition-all border-b ${
-                pathname === "/professionals"
-                  ? "text-blue-400 border-blue-400"
-                  : "text-gray-300 border-transparent hover:text-white hover:border-gray-500"
-              }`}
-            >
-              Find professionals
-            </Link>
+    <header className="bg-white/80 backdrop-blur-lg border-b border-slate-200/80 sticky top-0 z-50">
+      <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex justify-between items-center h-16">
+          <div className="flex items-center gap-4">
+            <a href={websiteUrl()} className="flex items-center gap-1 group mr-4">
+              <FlameLogo className="h-7 w-7 flex-shrink-0" />
+              <span className="text-2xl font-bold bg-gradient-to-r from-slate-900 to-slate-700 bg-clip-text text-transparent group-hover:from-cyan-600 group-hover:to-cyan-700 transition-all">
+                Fireons
+              </span>
+            </a>
             {isAuthenticated && (
-              <Link
-                href="/networth"
-                className={`px-4 py-1.5 text-sm font-medium transition-all border-b ${
-                  pathname === "/networth"
-                    ? "text-blue-400 border-blue-400"
-                    : "text-gray-300 border-transparent hover:text-white hover:border-gray-500"
-                }`}
-              >
-                Net Worth
-              </Link>
-            )}
-            {isAuthenticated && (
-              <Link
-                href="/privacy"
-                className={`px-4 py-1.5 text-sm font-medium transition-all border-b ${
-                  pathname === "/privacy"
-                    ? "text-blue-400 border-blue-400"
-                    : "text-gray-300 border-transparent hover:text-white hover:border-gray-500"
-                }`}
-              >
-                Privacy
-              </Link>
+              <>
+                <Link href="/professionals" className={linkClass("/professionals")}>
+                  Find professionals
+                </Link>
+                <Link href="/networth" className={linkClass("/networth")}>
+                  Net Worth
+                </Link>
+                <Link href="/privacy" className={linkClass("/privacy")}>
+                  Privacy
+                </Link>
+              </>
             )}
           </div>
 
           {isAuthenticated && user && (
             <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center">
-                  <User className="h-4 w-4 text-gray-300" />
-                </div>
-                <span className="text-sm text-gray-300">
-                  {user.full_name || user.username}
+              <Link
+                href="/profile"
+                className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-slate-50 transition-colors"
+                aria-label="Your profile"
+              >
+                <Glyph seed={user.username} size={32} />
+                <span className="text-sm font-medium text-slate-700" data-testid="nav-username">
+                  {user.username}
                 </span>
-              </div>
+              </Link>
               <button
                 onClick={logout}
-                className="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-gray-200 text-sm font-medium rounded-lg transition-colors"
+                className="px-4 py-2 text-sm font-medium rounded-lg text-slate-700 border border-slate-200 hover:bg-slate-50 transition-colors"
               >
                 Logout
               </button>
             </div>
           )}
         </div>
-      </div>
-    </nav>
+      </nav>
+    </header>
   );
 }

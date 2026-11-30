@@ -12,6 +12,7 @@ export const professionalParam = {
 export const appRoutes = {
   join: `${config.appUrl}/register`,
   signIn: `${config.appUrl}/login`,
+  app: `${config.appUrl}/networth`,
   waitlist: '/waitlist',
   waitlistProfessional: `/waitlist?${professionalParam.name}=${professionalParam.value}`,
   calculators: '/calculators',

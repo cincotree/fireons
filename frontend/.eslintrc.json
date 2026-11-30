@@ -45,6 +45,7 @@
       "files": [
         "src/utils/api.ts",
         "src/utils/adminApi.ts",
+        "src/utils/session.ts",
         "src/contexts/AuthContext.tsx",
         "src/components/OAuthButtons.tsx",
         "src/app/admin/login/page.tsx"

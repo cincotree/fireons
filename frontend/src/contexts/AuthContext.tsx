@@ -4,8 +4,10 @@ import React, { createContext, useContext, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { authFetch, getBaseHttpUrl, SESSION_EXPIRED_EVENT } from "@/utils/api";
 import { takePostLoginPath } from "@/utils/postLoginPath";
+import { clearUserHint, setUserHint } from "@/utils/userHint";
+import { REFRESH_RETRY_MS, refreshTokenIfDue } from "@/utils/session";
 
-interface User {
+export interface User {
   id: string;
   email?: string | null;
   username: string;
@@ -18,6 +20,7 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   completeLogin: (token: string) => Promise<boolean>;
+  updateUser: (user: User) => void;
   logout: () => void;
   isAuthenticated: boolean;
 }
@@ -39,13 +42,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (loading) return;
+    if (user) setUserHint(user.username);
+    else clearUserHint();
+  }, [user, loading]);
+
+  useEffect(() => {
     if (!user) return;
-    const checkOnReturn = () => {
+    let lastAttempt = 0;
+    let inFlight = false;
+    const refreshOnActivity = async () => {
+      if (inFlight || Date.now() - lastAttempt < REFRESH_RETRY_MS) return;
+      lastAttempt = Date.now();
+      inFlight = true;
+      try {
+        await refreshTokenIfDue();
+      } finally {
+        inFlight = false;
+      }
+    };
+    const onVisible = async () => {
       if (document.visibilityState !== "visible") return;
+      await refreshOnActivity();
       fetchCurrentUser().catch((error) => console.error("Auth check failed:", error));
     };
-    document.addEventListener("visibilitychange", checkOnReturn);
-    return () => document.removeEventListener("visibilitychange", checkOnReturn);
+    const events = ["pointerdown", "keydown", "focus"] as const;
+    events.forEach((name) => window.addEventListener(name, refreshOnActivity));
+    document.addEventListener("visibilitychange", onVisible);
+    void refreshOnActivity();
+    return () => {
+      events.forEach((name) => window.removeEventListener(name, refreshOnActivity));
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [user]);
 
   const checkAuth = async () => {
@@ -79,6 +107,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
+  const updateUser = (updated: User) => setUser(updated);
+
   const logout = () => {
     localStorage.removeItem("token");
     setUser(null);
@@ -89,6 +119,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     user,
     loading,
     completeLogin,
+    updateUser,
     logout,
     isAuthenticated: !!user,
   };

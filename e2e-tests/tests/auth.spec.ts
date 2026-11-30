@@ -24,7 +24,8 @@ test.describe('Authentication Feature - Critical User Journeys', () => {
 
     await page.goto('/networth');
 
-    const brand = page.locator('nav a[href="/"]');
+    const brand = page.locator('nav a', { hasText: 'Fireons' }).first();
+    await expect(brand).toHaveAttribute('href', 'http://localhost:3001');
     await expect(brand).toHaveText('Fireons');
     await expect(brand.locator('svg polygon')).toHaveCount(1);
   });

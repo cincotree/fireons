@@ -12,6 +12,7 @@ import oauth_providers
 from api.oauth_api import get_oauth_http_client
 from app import app
 from app_config import AppSettings, get_app_settings
+from usernames import is_valid_username
 from database.models import OAuthIdentity, User
 from database.session import get_session
 
@@ -162,7 +163,8 @@ async def test_google_sign_in_creates_a_user_and_returns_a_token(client, session
     user = await session.scalar(select(User).where(User.id == claims["sub"]))
     assert user.email == "pat@example.com"
     assert user.full_name == "Pat Doe"
-    assert user.username == "pat"
+    assert is_valid_username(user.username)
+    assert "pat" not in user.username.lower()
     identity = await session.scalar(select(OAuthIdentity).where(OAuthIdentity.user_id == user.id))
     assert (identity.provider, identity.provider_user_id) == ("google", "g-1")
 
@@ -213,21 +215,24 @@ async def test_reddit_sign_in_creates_a_user_without_an_email(client, session):
 
     user = await session.scalar(select(User).where(User.id == claims["sub"]))
     assert user.email is None
-    assert user.username == "pat_on_reddit"
+    assert is_valid_username(user.username)
+    assert "pat" not in user.username.lower()
     assert claims["email"] is None
 
 
 @pytest.mark.asyncio
-async def test_username_collisions_get_a_suffix(client, session):
-    session.add(User(email="other@example.com", username="pat"))
+async def test_a_returning_user_keeps_a_changed_username(client, session):
+    _, state = await begin(client, "google")
+    first = landing(await finish(client, "google", state))
+    user = await session.scalar(select(User).where(User.id == first["sub"]))
+    user.username = "Chosen_One"
     await session.flush()
     _, state = await begin(client, "google")
 
-    claims = landing(await finish(client, "google", state))
+    second = landing(await finish(client, "google", state))
 
-    user = await session.scalar(select(User).where(User.id == claims["sub"]))
-    assert user.username != "pat"
-    assert user.username.startswith("pat")
+    assert second["sub"] == first["sub"]
+    assert second["username"] == "Chosen_One"
 
 
 @pytest.mark.asyncio
@@ -238,7 +243,7 @@ async def test_the_token_works_for_me_even_without_an_email(client):
     me = await client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
 
     assert me.status_code == 200
-    assert me.json()["username"] == "pat_on_reddit"
+    assert is_valid_username(me.json()["username"])
     assert me.json()["email"] is None
 
 

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { appRoutes } from '@/lib/config';
+import JoinLink from '@/components/JoinLink';
 
 export default function Footer() {
   return (
@@ -58,9 +59,7 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href={appRoutes.join} className="text-gray-400 hover:text-white transition-colors">
-                  Join Fireons
-                </Link>
+                <JoinLink className="text-gray-400 hover:text-white transition-colors" />
               </li>
             </ul>
           </div>

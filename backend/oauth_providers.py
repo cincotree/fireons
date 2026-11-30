@@ -22,7 +22,6 @@ class OAuthProfile:
     email: str | None
     email_verified: bool
     name: str | None
-    username_hint: str | None
 
 
 def credentials(provider: str, settings: AppSettings) -> tuple[str, str]:
@@ -121,7 +120,6 @@ async def _google_profile(settings, code, client, client_id, client_secret) -> O
         email=email.lower() if isinstance(email, str) else None,
         email_verified=info.get("email_verified") is True,
         name=info.get("name"),
-        username_hint=email.split("@")[0] if isinstance(email, str) else None,
     )
 
 
@@ -155,5 +153,4 @@ async def _reddit_profile(settings, code, client, client_id, client_secret) -> O
         email=None,
         email_verified=False,
         name=None,
-        username_hint=name if isinstance(name, str) else None,
     )

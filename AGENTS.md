@@ -58,6 +58,8 @@ Fireons is a personal finance tracker for managing net worth and accounts. The s
 - There is no password sign-in or registration: `POST /auth/register` and `/auth/login` do not exist and `users.hashed_password` was dropped (migration `0007`). Google and Reddit are the only ways in. The Register page (`/register`, "Join Fireons") just shows the provider buttons; sign-up is open to anyone. Without OAuth keys nobody can sign in locally; the e2e tests create users directly in the database and sign their own JWT (`e2e-tests/tests/support/session.ts`).
 - Settings (`backend/.env`): `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `REDDIT_OAUTH_CLIENT_ID`, `REDDIT_OAUTH_CLIENT_SECRET`, `FRONTEND_URL` (default `http://localhost:3000`) and `OAUTH_REDIRECT_BASE_URL` (default `http://localhost:8000`). Register `{OAUTH_REDIRECT_BASE_URL}/auth/google/callback` with Google (OAuth client type Web application) and `{OAUTH_REDIRECT_BASE_URL}/auth/reddit/callback` with Reddit (app type web app, at reddit.com/prefs/apps). Secrets are never put in URLs or logged.
 - Frontend sessions: all requests go through `utils/api.ts`. `authFetch` adds the token to signed-in calls; on 401 it clears the token and signals session expiry, which `AuthContext` handles by signing the user out. A 403 such as `consent_required` does not sign the user out. Calls without the stored user session (sign-in, providers) and `adminRequest` (`utils/adminApi.ts`), which handles the admin session, use `fetch` directly. ESLint rejects direct `fetch` outside the files listed under `overrides` in `frontend/.eslintrc.json`, and rejects `axios` everywhere. `AuthContext` also rechecks the session when the tab becomes visible, and only a 401 ends it. Every signed-in page is wrapped in `RequireAuth`, which redirects to `/login` and, through `utils/postLoginPath.ts`, returns the user to the page they wanted.
+- Usernames (`backend/usernames.py`, no migration): a new OAuth user gets a generated name like `SwiftOtter4821` (never the email prefix). Users can change it at any time on `/profile` (reached from the username in the header): shuffle with `GET /auth/username/suggestion` or choose their own with `PUT /auth/username` (3 to 20 letters, numbers or underscores, unique ignoring case, checked in code because the database index is case-sensitive; 422 invalid, 409 taken). The profile glyph is generated in the browser from the username (`Glyph.tsx`, also copied into `website/`). The app sets a `fireons_user` cookie (username only; domain `.fireons.com` in production, host-only locally, see `frontend/src/utils/siteUrls.ts`) so the separate marketing website in `website/` can show who is signed in.
+- Sliding session: tokens last 30 minutes and carry an `auth_time` claim (when the sign-in began). `POST /auth/refresh` returns a fresh token with the same `auth_time`, and refuses with 401 once the session is older than `SESSION_MAX_DAYS` (default 7). The frontend (`utils/session.ts`, `AuthContext`) calls it on user activity (click, key, focus, tab visible, throttled to once a minute) when under 15 minutes are left, so active users stay signed in and idle ones are signed out. A failed refresh is ignored; the normal 401 handling signs the user out when the token really expires.
 
 ### Net worth consent (`backend/api/consent_api.py`, `backend/consent.py`, migration `0010`)
 - Net worth data is only collected with the user's consent. `consent_records` is an append-only log (user, purpose `net_worth_processing`, `notice_version`, `granted`, optional 2-letter country, time); the latest row decides, and consent only counts if its `notice_version` equals `NET_WORTH_NOTICE_VERSION` in `consent.py`.
@@ -99,7 +101,7 @@ Full design rationale lives in `backend/ingestion/README.md` - read it before ch
 - Run it: `make scrape` (once), `make scraper-worker` (scheduler in the foreground), or `docker compose --profile scraper up` (worker in Docker). A deployed worker is not set up yet.
 - Public API: `GET /registrations`, `/registrations/{id}`, `/registrations/{id}/history`, `/registrations/sources`, `/registrations/facets`. Requires a signed-in user (Bearer token; the page redirects signed-out visitors to `/login` and returns them afterwards), per-IP rate limit (`PUBLIC_READ_LIMIT_PER_MINUTE`, default 240; the e2e backend raises it because one test run is one IP), `page_size` capped at 100, no bulk export.
 - Search: `q` is one fuzzy box. It is split into words (max 8); every word must match at least one of name, city, state, source name (substring, or `pg_trgm` word similarity >= 0.4 for words of 4+ letters) or part of the registration number. Results rank by closeness. Exact filters `source`, `state`, `city`, `status`, `profession_type` combine with it. `/registrations/facets` returns the states and cities (scoped by `source`/`state`) for the dropdowns. The UI is one search box plus a Filters button that reveals Source, State and City dropdowns (there is no status filter in the UI; the API still accepts `status`).
-- NRI enrichment (`backend/enrichment/`, migration `0004`): `make enrich-nri` (`python -m enrichment nri [--limit N]`) derives a firm website from each registration email domain (generic providers such as gmail and domains shared by more than 3 professionals are skipped), then checks the homepage plus up to 4 same-site pages whose links look NRI or services related. It honours robots.txt, waits 3s between requests to the same host (the wait is per host, so sites on different hosts are crawled in parallel, up to `NRI_CONCURRENCY` at a time, default 10), and re-checks a site only after `NRI_RECHECK_DAYS` (30). Signals (`nri_signals`) store the matched text, page URL, signal type, location (title, meta, heading, link, body), a `high`/`medium`/`low` confidence and a `review_status` (`pending`, `confirmed`, `rejected`). Confidence: NRI or NRE/NRO wording in a title, heading, meta or link is high; a body mention is medium (high if the page has several signal types); FEMA, repatriation or overseas-audience wording alone is low or medium; a negated mention is always low. Reruns keep reviewed signals and delete stale pending ones; unreachable sites keep their old signals. Review with `python -m enrichment review-queue [--confidence high]` and `python -m enrichment review <signal_id> confirmed|rejected`. Signals are not exposed by the public API or UI until reviewed. It is not on the scraper schedule yet.
+- NRI enrichment (`backend/enrichment/`, migration `0004`): `make enrich-nri` (`python -m enrichment nri [--limit N]`) derives a firm website from each registration email domain (generic providers such as gmail and domains shared by more than 3 professionals are skipped), then checks the homepage plus up to 4 same-site pages whose links look NRI or services related. It honours robots.txt, waits 3s between requests to the same host (the wait is per host, so sites on different hosts are crawled in parallel, up to `NRI_CONCURRENCY` at a time, default 10), and re-checks a site only after `NRI_RECHECK_DAYS` (30). Signals (`nri_signals`) store the matched text, page URL, signal type, location (title, meta, heading, link, body), a `high`/`medium`/`low` confidence and a `review_status` (always `confirmed`). Confidence: NRI or NRE/NRO wording in a title, heading, meta or link is high; a body mention is medium (high if the page has several signal types); FEMA, repatriation or overseas-audience wording alone is low or medium; a negated mention is always low. There is no manual review step: every signal is stored as `confirmed` when found and shown straight away with its confidence (`review_status` and `reviewed_at` are legacy columns, not exposed by the API). A rerun deletes signals no longer on the site; unreachable sites keep their old signals. It is not on the scraper schedule yet.
 - Fee-Only India (`fee_only_india`): a curated member list, not a regulator register (the `regulator` chip reads "Fee-Only India"). One page, about 32 planners with name, firm, website and languages; no registration number, address or contact details, so the key is `FOI-<name slug>` and a renamed planner shows as a new row. Planner cards are repeater items that contain an `h6`; the independent completeness check is the count of "Website" buttons. The listed website is stored in `attributes` and NRI enrichment crawls it (`derived_from=source_listing`). Members are also SEBI RIAs, so the same person appears under `sebi_ria` too (no cross-source merging yet).
 - Source terms and robots (checked 2026-10-28). Not built: AMFI (its terms of use allow personal non-commercial use only and prohibit publishing and storing a significant portion of the site without written approval; a scraper was built and removed), IRDAI (`irdai.gov.in` and `policyholder.gov.in` disallow all crawlers), PFRDA (`pfrda.org.in` disallows all but Googlebot), ICAI CA Connect (terms prohibit reproduction and commercial use, profiles need login, results capped at 200), GST practitioners (logged-in search with captcha). Fee-Only India has no terms page (all rights reserved). FPSB terms restrict copying the site text and design, not the directory.
 - Google Places export (`backend/enrichment/places.py`, `make export-places`): a resumable one-off job that searches 7 categories across about 90 cities and appends to `backend/exports/places_professionals.csv` (gitignored; it holds real business details, never commit it). `GOOGLE_API_KEY` comes from `backend/.env`. Every attempted call counts toward a shared ledger (`exports/places_usage.json`) that enforces both a daily cap (monthly free calls divided by 31: 161 on the default `pro` tier, 32 on `enterprise`) and the monthly free tier; the day rolls over at midnight Pacific like Google's quotas. `pro` returns no phone or website; `--tier enterprise` adds them but only 1,000 calls a month are free. Progress is per output file, so a rerun continues where the last stopped. Google restricts how long Places results may be stored (only place IDs indefinitely), so treat the CSV as a one-off working file.
@@ -110,7 +112,7 @@ Full design rationale lives in `backend/ingestion/README.md` - read it before ch
 
 ## Database Migrations and Extensions
 
-Alembic owns the schema and the app never creates tables (see Deployment settings). Migration `0001` is the baseline; `0002` adds invites (no longer used by the app); `0003` adds the registry tables and the `pg_trgm` extension.
+Alembic owns the schema and the app never creates tables (see Environment Variables). Migration `0001` is the baseline; `0002` adds invites (no longer used by the app); `0003` adds the registry tables and the `pg_trgm` extension.
 
 - `make migrate` (`cd backend && uv run alembic upgrade head`) - apply migrations. Required before first run, after pulling new migrations, and as a release step in deployment.
 - Changing `database/models.py` requires a migration: `uv run alembic revision --autogenerate -m "description"`, review it, commit it with the model change. `tests/test_migrations.py` fails if models and migrations drift apart.
@@ -233,44 +235,10 @@ npm run test:ui             # interactive Playwright UI
 
 ## Environment Variables
 
-### Backend `.env` (`cp .env.sample .env`; `SECRET_KEY` and `DATABASE_URL` are required)
-```bash
-# Database
-DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/fireons_development
+The complete list of every variable (backend, app frontend, website, deploy, e2e) is in `docs/environment-variables.md`. Add any new variable there, in the matching `.env*.sample`, and in the workflow that builds it.
 
-# Authentication
-SECRET_KEY=your-secret-key-change-this-in-production
-ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=30
+Required, with no default: backend `SECRET_KEY` and `DATABASE_URL` (the app will not start without them; copy `backend/.env.sample` to `backend/.env`) and frontend `NEXT_PUBLIC_API_BASE_URL` (copy `frontend/.env.local.sample`). Everything else is optional and defaults to local development behavior.
 
-# Ingestion pipeline (backend/ingestion/config.py)
-OPENROUTER_API_KEY=
-OPENROUTER_MODEL=anthropic/claude-sonnet-5  # any OpenRouter model slug that supports forced tool calls
-```
-
-### Deployment settings (`backend/app_config.py`, `backend/database/config.py`)
-Every environment is configured the same way, through env vars (locally from `.env`). `SECRET_KEY` and `DATABASE_URL` have no default and the app will not start without them. Everything else is optional and defaults to local dev behavior:
-```bash
-CORS_ORIGINS=http://localhost:3000,http://localhost:3020   # comma-separated
-INGESTION_TEST_ENABLED=true                    # mounts the /ingestion-test debug router
-INGESTION_ENABLED=true                         # false makes /ingestion/* return 503
-DATABASE_URL=postgresql+psycopg://...          # used exactly as given by the app and Alembic (add ?sslmode=require for Neon)
-DB_NULL_POOL=false                             # NullPool instead of QueuePool (Lambda)
-EXCHANGE_RATE_SYNC_ENABLED=true                # in-process APScheduler job
-```
 The schema comes from Alembic only; the app never creates tables. Run `uv run alembic upgrade head` before starting a fresh database (`make backend` and the e2e runner do this).
 
 When `APP_ENV` is set (e.g. `APP_ENV=production` on the Lambda), settings missing from the environment are read from the AWS Secrets Manager secret `fireons/<APP_ENV>`, a JSON object such as `{"SECRET_KEY": ..., "DATABASE_URL": ..., "OPENROUTER_API_KEY": ...}` (`backend/secrets_source.py`). Env vars and `.env` take precedence. Locally `APP_ENV` is unset and nothing calls AWS.
-
-### Scraper settings (optional, backend `.env`)
-```env
-SCRAPE_MIN_INTERVAL_SECONDS=3.0
-SCRAPE_MAX_RETRIES=4
-SCRAPE_SCHEDULE_CRON=0 3 * * sun
-SCRAPE_SCHEDULE_TIMEZONE=Asia/Kolkata
-```
-
-### Frontend `.env.local` (required)
-```bash
-NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
-```

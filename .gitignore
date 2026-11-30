@@ -17,6 +17,7 @@ __pycache__/
 # Frontend
 node_modules/
 .next/
+.next-e2e/
 out/
 
 # E2E test logs and results

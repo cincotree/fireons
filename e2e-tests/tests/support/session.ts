@@ -34,7 +34,7 @@ export async function expireSession(page: Page): Promise<void> {
   await page.evaluate((value) => window.localStorage.setItem('token', value), signToken(claims, -60));
 }
 
-export async function createUserToken(prefix = 'member', consented = true): Promise<string> {
+export async function createUserToken(prefix = 'member', consented = true, ttlSeconds = 1800): Promise<string> {
   const suffix = `${Date.now()}${Math.floor(Math.random() * 100000)}`;
   const username = `${prefix}${suffix}`;
   const email = `${username}@example.com`;
@@ -52,14 +52,14 @@ export async function createUserToken(prefix = 'member', consented = true): Prom
         [result.rows[0].id]
       );
     }
-    return signToken({ sub: result.rows[0].id, username, email });
+    return signToken({ sub: result.rows[0].id, username, email }, ttlSeconds);
   } finally {
     await client.end();
   }
 }
 
-export async function signIn(page: Page, prefix = 'member', consented = true): Promise<string> {
-  const token = await createUserToken(prefix, consented);
+export async function signIn(page: Page, prefix = 'member', consented = true, ttlSeconds = 1800): Promise<string> {
+  const token = await createUserToken(prefix, consented, ttlSeconds);
   await page.addInitScript((value) => {
     if (!window.sessionStorage.getItem('e2e-seeded-token')) {
       window.sessionStorage.setItem('e2e-seeded-token', '1');

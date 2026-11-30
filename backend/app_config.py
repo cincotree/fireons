@@ -10,6 +10,7 @@ class AppSettings(SecretsManagerSettings):
     secret_key: str = Field(min_length=1)
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
+    session_max_days: int = 7
     cors_origins: str = "http://localhost:3000,http://localhost:3020"
     ingestion_test_enabled: bool = True
     public_read_limit_per_minute: int = 240
