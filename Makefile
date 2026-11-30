@@ -3,7 +3,7 @@
 TF_ENV ?= production
 TF_DIR = infra/environments/$(TF_ENV)
 
-.PHONY: daily weekly tf-bootstrap tf-init tf-fmt tf-validate tf-plan tf-apply tf-output create-admin deploy-api deploy-jobs-image deploy-webapp help setup install env db db-create migrate \
+.PHONY: daily weekly tf-bootstrap tf-init tf-fmt tf-validate tf-plan tf-apply tf-output create-admin seed-networth deploy-api deploy-jobs-image deploy-webapp help setup install env db db-create migrate \
 	backend-setup backend backend-test scrape export-places import-places enrich-places enrich-nri find-websites scraper-worker \
 	compose-up compose-up-scraper compose-down \
 	frontend-setup frontend frontend-build frontend-lint \
@@ -20,6 +20,7 @@ help:
 	@echo "  db               Start the local Postgres container"
 	@echo "  db-create        Create the development and e2e databases if missing"
 	@echo "  create-admin     Create an admin account: make create-admin USERNAME=<name>"
+	@echo "  seed-networth    Local dev only: create a demo user with net worth history and print a sign-in link"
 	@echo "  migrate          Apply migrations to the development database"
 	@echo "  backend-setup    Install backend dependencies"
 	@echo "  frontend-setup   Install frontend dependencies"
@@ -139,6 +140,9 @@ backend-setup:
 
 create-admin:
 	cd backend && uv run python -m scripts.create_admin $(USERNAME)
+
+seed-networth:
+	cd backend && uv run python -m scripts.seed_networth_demo
 
 backend: migrate
 	cd backend && uv run uvicorn app:app --reload

@@ -67,6 +67,7 @@ export function BalanceSheet({
     requestAnimationFrame(() => formRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
   };
 
+  const accountCount = groups.reduce((s, g) => s + g.accounts.length, 0);
   const assets = groups.filter((g) => g.type === "Assets");
   const liabilities = groups.filter((g) => g.type === "Liabilities");
   const allOpen = groups.length > 0 && groups.every((g) => openKeys.has(g.key));
@@ -169,10 +170,10 @@ export function BalanceSheet({
   };
 
   const header = (title: string) => (
-    <h3 className={`${COLS} border-b border-fj-ink pb-2 pt-3.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-fj-muted`}>
+    <h3 className={`${COLS} items-end border-b border-fj-ink pb-2 pt-3.5 text-[11px] font-semibold uppercase leading-tight tracking-[0.08em] text-fj-muted`}>
       <span>{title}</span>
       <span className={`${HIDE_ON_PHONE} text-right`}>Share</span>
-      <span className="text-right">P/L</span>
+      <span className="text-right">P/L (12 months)</span>
       <span className="text-right">Value</span>
     </h3>
   );
@@ -183,7 +184,7 @@ export function BalanceSheet({
         <h2 className="text-2xl font-bold tracking-[-0.035em]">
           Balance sheet
           <span className="ml-2 text-sm font-semibold tracking-normal text-fj-muted">
-            {groups.reduce((s, g) => s + g.accounts.length, 0)} accounts
+            {accountCount} {accountCount === 1 ? "account" : "accounts"}
           </span>
         </h2>
         <div className="flex items-center gap-4">
