@@ -327,6 +327,18 @@ class IngestedDocument(Base):
         return f"<IngestedDocument(source={self.source}, doc_issued_at={self.doc_issued_at})>"
 
 
+class MarketHistoryYear(Base):
+    __tablename__ = "market_history"
+
+    year: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    sensex_close: Mapped[Decimal] = mapped_column(Numeric(precision=12, scale=2), nullable=False)
+    ppf_rate_pct: Mapped[Decimal] = mapped_column(Numeric(precision=5, scale=2), nullable=False)
+    inflation_pct: Mapped[Decimal] = mapped_column(Numeric(precision=5, scale=2), nullable=False)
+
+    def __repr__(self) -> str:
+        return f"<MarketHistoryYear({self.year})>"
+
+
 class ExchangeRate(Base):
     __tablename__ = "exchange_rates"
 

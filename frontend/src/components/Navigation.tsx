@@ -65,6 +65,9 @@ export default function Navigation() {
                 <Link href="/networth" className={linkClass("/networth")}>
                   Net Worth
                 </Link>
+                <Link href="/fire-health" className={linkClass("/fire-health")}>
+                  FIRE Health
+                </Link>
                 <Link href="/privacy" className={linkClass("/privacy")}>
                   Privacy
                 </Link>
@@ -111,6 +114,9 @@ export default function Navigation() {
               </Link>
               <Link href="/networth" className={linkClass("/networth")}>
                 Net Worth
+              </Link>
+              <Link href="/fire-health" className={linkClass("/fire-health")}>
+                FIRE Health
               </Link>
               <Link href="/privacy" className={linkClass("/privacy")}>
                 Privacy
