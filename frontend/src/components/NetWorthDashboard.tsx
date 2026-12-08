@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { Modal, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/modal";
 import { authFetch, getBaseHttpUrl } from "@/utils/api";
+import { useAuth } from "@/contexts/AuthContext";
 import { SUPPORTED_CURRENCIES } from "@/utils/currencies";
 import { formatDigits, currencySymbol } from "@/utils/money";
 import { StatementImportFlow } from "@/components/StatementImportFlow";
@@ -38,7 +39,8 @@ export function NetWorthDashboard() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [currency, setCurrency] = useState("INR");
+  const { user } = useAuth();
+  const [currency, setCurrency] = useState(user?.primary_currency ?? "INR");
   const [range, setRange] = useState<RangeKey>("1Y");
   const [history, setHistory] = useState<HistoryResponse | null>(null);
   const [yearHistory, setYearHistory] = useState<HistoryResponse | null>(null);

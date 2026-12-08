@@ -47,7 +47,7 @@ Fireons is a personal finance tracker for managing net worth and accounts. The s
 - **Authentication**: sign-in is Google or Reddit only (see "Sign in with Google or Reddit" below). `auth_api.py` (`/api/auth/me`, `/api/auth/registration`), `auth_utils.py` (JWT), 30-minute token expiry.
 - **`account_api.py` / `networth_api.py`**: manual account and balance CRUD, and net worth calculation, against the ledger tables above.
 - **Migrations** are applied before the new code is released, so they must stay backward compatible (see `backend/alembic/README.md`).
-- **`convert_currency_api.py`**: USD/INR conversion using `ExchangeRate` rows.
+- **`convert_currency_api.py`**: USD/INR conversion using `ExchangeRate` rows. Missing rates are fetched on demand (`jobs/exchange_rate_lookup.py`, Frankfurter, one request for all dates and currencies, stored USD-based per date, weekends use the previous business day); there is no nightly sync. Frankfurter (ECB) does not carry every currency, e.g. AED; those accounts show "rate unavailable".
 - **Statement ingestion - two independent pipelines, do not conflate them:**
   - `statements/parsers/` - the older pipeline. Regex-based, single-institution-at-a-time (currently HDFC), caller supplies the bank code, single-holding output. Exposed via `statements_api.py`.
   - `ingestion/` - the current pipeline (see below), exposed via `ingestion_api.py`. `ingestion_test_api.py` is a debug-only endpoint that runs one file through `ingest()` from an empty net worth, for interactively checking parser/extraction output without needing a real ingestion run or the database.
@@ -83,7 +83,7 @@ Full design rationale lives in `backend/ingestion/README.md` - read it before ch
 ### Frontend (Next.js 15/React/TypeScript)
 - **App Router** (`frontend/src/app/`): Next.js 15 with app directory structure
   - `/login`, `/register` (Join), `/auth/callback`: sign in with Google or Reddit
-  - `/networth`: net worth tracking dashboard (requires authentication)
+  - `/networth`: net worth tracking dashboard (requires authentication); opens in the user's base currency (`users.primary_currency`, set on `/profile`, which also holds the username and the consent withdrawal; `/privacy` redirects there)
   - `/onboarding`: statement upload flow driving the `ingestion/` pipeline above
   - `/ingestion-test`: debug UI for `ingestion-test` endpoint
   - `/`: Homepage - redirects to `/networth` if authenticated, `/login` if not

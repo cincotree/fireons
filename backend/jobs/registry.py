@@ -1,7 +1,7 @@
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from jobs.exchange_rate_sync import run_exchange_rate_sync
+from jobs.exchange_rate_lookup import refresh_supported_rates
 
 JobFunction = Callable[[dict[str, Any]], Awaitable[None]]
 
@@ -11,7 +11,7 @@ class UnknownJobError(KeyError):
 
 
 async def exchange_rate_sync(payload: dict[str, Any]) -> None:
-    await run_exchange_rate_sync()
+    await refresh_supported_rates()
 
 
 JOBS: dict[str, JobFunction] = {

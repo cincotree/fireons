@@ -87,4 +87,15 @@ test.describe('Changing your username', () => {
 
     await expect(page).toHaveURL(/\/login/, { timeout: 30000 });
   });
+
+  test('the base currency set on the profile is the one net worth opens in', async ({ page }) => {
+    await openProfile(page, 'basecur');
+    await expect(page.getByTestId('primary-currency-select')).toHaveValue('INR');
+
+    await page.getByTestId('primary-currency-select').selectOption('GBP');
+    await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
+
+    await page.goto('/networth');
+    await expect(page.getByTestId('display-currency-select')).toHaveValue('GBP');
+  });
 });

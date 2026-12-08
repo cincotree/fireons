@@ -121,7 +121,10 @@ export function BalanceSheet({
           {g.accounts.map((account) => {
             const value = displayValue(account);
             const foreign = account.currency !== currency && account.balance !== null;
-            const meta = [account.description, foreign ? formatMoney(Number(account.balance), account.currency) + ` ${account.currency}` : null]
+            const original = foreign
+              ? `${formatMoney(Number(account.balance), account.currency)} ${account.currency}${value !== null ? ` (${money(value, currency)})` : ""}`
+              : null;
+            const meta = [account.description, original]
               .filter(Boolean)
               .join(" · ");
             return (

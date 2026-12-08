@@ -147,3 +147,36 @@ class TestNetWorthHistoryCategories:
         body = response.json()
         assert body["data"][-1]["categories"] == {"Assets:Bank": 50.0}
         assert account_id in body["accounts_with_missing_rates"]
+
+
+@pytest.mark.asyncio
+async def test_history_converts_through_usd_when_rates_are_fetched_on_demand(
+    client: AsyncClient, auth_headers: dict, monkeypatch
+):
+    from decimal import Decimal
+    from jobs import exchange_rate_lookup as lookup
+    from jobs.config import ExchangeRateSettings
+
+    monkeypatch.setattr(
+        lookup, "get_exchange_rate_settings", lambda: ExchangeRateSettings(exchange_rate_lookup_enabled=True)
+    )
+    lookup._failed_at.clear()
+
+    async def fake_fetch(base_url, currencies, start, end):
+        return {"INR": {start: Decimal("80")}, "GBP": {start: Decimal("0.8")}}
+
+    monkeypatch.setattr(lookup, "_fetch_series", fake_fetch)
+
+    today = date.today()
+    await _account_with_balances(
+        client, auth_headers, "Assets:Bank:Savings", "INR", [(today - timedelta(days=10), "8000")]
+    )
+    response = await client.get(
+        f"/api/networth-history?currency=GBP&start_date={(today - timedelta(days=30)).isoformat()}",
+        headers=auth_headers,
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["accounts_with_missing_rates"] == []
+    assert body["data"][-1]["net_worth"] == pytest.approx(80.0)

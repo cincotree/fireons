@@ -47,8 +47,8 @@ test.describe('Authentication Feature - Critical User Journeys', () => {
     await page.goto('/register');
     await expect(page).toHaveURL(/\/networth\/?$/, { timeout: 10000 });
 
-    await page.getByRole('link', { name: 'Privacy' }).click();
-    await expect(page).toHaveURL(/\/privacy/);
+    await page.getByRole('link', { name: 'Your profile' }).click();
+    await expect(page).toHaveURL(/\/profile/);
     await page.getByRole('link', { name: 'Fireons' }).click();
     await expect(page).toHaveURL(/\/networth\/?$/);
   });

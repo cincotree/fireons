@@ -12,6 +12,7 @@ from app_config import get_app_settings
 from auth_utils import Token, TokenData, create_user_token, decode_token
 from database.models import User
 from database.session import get_session
+from jobs.exchange_rate_lookup import SUPPORTED_CURRENCIES
 from usernames import generate_available_username, is_valid_username, username_taken
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
@@ -96,6 +97,27 @@ async def change_username(
     except IntegrityError:
         await session.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="That username is taken")
+    return current_user
+
+
+class PrimaryCurrencyBody(BaseModel):
+    currency: str
+
+
+@router.put("/primary-currency", response_model=UserResponse)
+async def change_primary_currency(
+    body: PrimaryCurrencyBody,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    currency = body.currency.strip().upper()
+    if currency not in SUPPORTED_CURRENCIES:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Choose one of: " + ", ".join(sorted(SUPPORTED_CURRENCIES)),
+        )
+    current_user.primary_currency = currency
+    await session.commit()
     return current_user
 
 
