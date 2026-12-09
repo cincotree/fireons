@@ -4,6 +4,8 @@ export const config = {
   appUrl: (process.env.NEXT_PUBLIC_APP_URL || 'https://app.fireons.com').replace(/\/$/, ''),
 };
 
+export const SITE_URL = 'https://www.fireons.com';
+
 export const professionalParam = {
   name: 'type',
   value: 'professional',
