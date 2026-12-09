@@ -40,10 +40,15 @@ variable "api_reserved_concurrency" {
   type = number
 }
 
-variable "invite_only" {
-  type = bool
-}
-
 variable "api_memory_mb" {
   type = number
 }
+
+variable "scheduled_jobs" {
+  type = map(object({
+    job                 = string
+    schedule_expression = string
+  }))
+  default = {}
+}
+

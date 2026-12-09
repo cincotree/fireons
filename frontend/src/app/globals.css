@@ -3,12 +3,64 @@
 @tailwind utilities;
 
 :root {
-  --background: #f9fafb;
-  --foreground: #171717;
+  --background: #f8fafc;
+  --foreground: #1e293b;
 }
 
 body {
   color: var(--foreground);
   background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel-slide-in {
+    animation: panel-slide-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .panel-scrim-in {
+    animation: panel-scrim-in 180ms ease-out;
+  }
+}
+
+@keyframes panel-slide-in {
+  from {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes panel-scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@font-face {
+  font-family: "Dirham Sign";
+  src: url("./fonts/dirham.woff2") format("woff2");
+  unicode-range: U+20C3;
+  font-display: swap;
+}
+
+@keyframes fj-flash {
+  0%,
+  30% {
+    background-color: rgba(242, 161, 20, 0.22);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fj-flash {
+    animation: fj-flash 1.6s ease-out;
+  }
 }

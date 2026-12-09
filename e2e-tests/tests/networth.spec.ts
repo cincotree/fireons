@@ -1,14 +1,9 @@
 import { test, expect } from '@playwright/test';
+import { chooseCurrency } from './support/currency';
+import { createUserToken, signIn } from './support/session';
+import { addAccount, openBalanceSheet, openNetWorth } from './support/networth';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8020';
-
-function formatCurrency(amount: number, currency: string): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: 2,
-  }).format(amount);
-}
 
 async function seedExchangeRate(
   request: import('@playwright/test').APIRequestContext,
@@ -22,250 +17,246 @@ async function seedExchangeRate(
   expect(response.ok()).toBeTruthy();
 }
 
-test.describe('Net Worth Feature - Critical User Journeys', () => {
+function daysAgo(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+test.describe('Net worth page', () => {
+  let token: string;
+
   test.beforeEach(async ({ page }) => {
-    const timestamp = Date.now();
-    const testUser = {
-      email: `networthuser${timestamp}@example.com`,
-      username: `networthuser${timestamp}`,
-      password: 'Test123!@#'
-    };
-
-    await page.goto('/register');
-    await page.getByLabel(/Email/i).fill(testUser.email);
-    await page.getByLabel(/^Username/i).fill(testUser.username);
-    await page.locator('input[name="password"]').fill(testUser.password);
-    await page.getByRole('button', { name: /Create account/i }).click();
-
-    await page.waitForURL(/.*networth/, { timeout: 5000 });
+    token = await signIn(page, 'networthuser');
+    await openNetWorth(page);
   });
 
-  // Account creation and its initial balance are now one combined step in a
-  // single modal — there is no separate "Set Balance" flow to drive
-  // afterwards. A brand-new user also has no existing categories yet, so
-  // every creation must go through "+ Create New Category". Uses
-  // data-testid selectors rather than DOM position so it stays correct
-  // regardless of how many other <select> elements the page renders
-  // elsewhere (e.g. the display-currency selector).
-  async function createAccount(
-    page: import('@playwright/test').Page,
-    opts: { type: 'Assets' | 'Liabilities'; category: string; name: string; currency: string; balance: string }
-  ) {
-    await page.getByRole('button', { name: 'Add Account' }).click();
-    await page.getByTestId('account-type-select').selectOption(opts.type);
-    await page.getByTestId('account-category-select').selectOption('_new_');
-    await page.getByTestId('account-category-new-input').fill(opts.category);
-    await page.getByTestId('account-name-input').fill(opts.name);
-    await page.getByTestId('account-currency-select').selectOption(opts.currency);
-    await page.getByTestId('account-balance-input').fill(opts.balance);
-    await page.getByRole('button', { name: 'Create Account' }).click();
-    await page.waitForTimeout(1000);
-  }
+  test('an asset added on the balance sheet shows on both tabs', async ({ page }) => {
+    const stamp = Date.now();
+    const name = `Checking${stamp}`;
+    const category = `Bank${stamp}`;
 
-  test('complete workflow: create asset account with an initial balance and view net worth', async ({ page }) => {
-    const timestamp = Date.now();
-    const accountName = `Checking${timestamp}`;
+    await addAccount(page, { type: 'Assets', category, name, currency: 'USD', balance: '10000', note: 'Ending 1234' });
 
-    await createAccount(page, {
-      type: 'Assets',
-      category: `Bank${timestamp}`,
-      name: accountName,
-      currency: 'USD',
-      balance: '10000',
+    const group = page.getByTestId(`bs-group-${category}`);
+    await expect(group).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('tabpanel').getByText(name)).toBeVisible();
+    await expect(page.getByText('Ending 1234 · $10,000.00 USD')).toBeVisible();
+
+    await chooseCurrency(page.getByTestId('display-currency-select'), 'USD');
+    await expect(page.getByTestId('bs-total-assets')).toHaveText('$10,000');
+    await expect(page.getByTestId('bs-net-worth')).toContainText('$10,000');
+
+    await page.getByRole('tab', { name: 'Overview' }).click();
+    await expect(page.getByTestId('networth-value')).toHaveText('$10,000');
+    await expect(page.getByTestId('total-assets')).toHaveText('$10,000');
+    await expect(page.getByRole('button', { name: new RegExp(`^${category}, \\$10K`) })).toBeVisible();
+  });
+
+  test('a liability makes net worth negative and shows as owed', async ({ page }) => {
+    const stamp = Date.now();
+    const category = `CreditCard${stamp}`;
+
+    await addAccount(page, { type: 'Liabilities', category, name: `Visa${stamp}`, currency: 'USD', balance: '5000' });
+    await chooseCurrency(page.getByTestId('display-currency-select'), 'USD');
+
+    await expect(page.getByTestId('bs-total-liabilities')).toHaveText('$5,000');
+    await expect(page.getByTestId('bs-net-worth')).toContainText('−$5,000');
+
+    await page.getByRole('tab', { name: 'Overview' }).click();
+    await expect(page.getByTestId('networth-value')).toHaveText('−$5,000');
+    await expect(page.getByTestId('total-liabilities')).toHaveText('$5,000');
+    await expect(page.getByTestId('holdings-breakdown')).toContainText('1 account · owed');
+  });
+
+  test('the add account form explains what is missing and keeps the entry', async ({ page }) => {
+    await openBalanceSheet(page);
+    await page.getByRole('button', { name: 'Add account', exact: true }).first().click();
+    const form = page.locator('form[data-add-form]');
+
+    await form.getByTestId('account-category-select').selectOption('__new');
+    await form.getByTestId('account-submit').click();
+    await expect(form.getByText('Name the new category.')).toBeVisible();
+    await expect(form.getByText('Enter a name so you can find this account later.')).toBeVisible();
+    await expect(form.getByText('Enter the balance.')).toBeVisible();
+
+    await form.getByTestId('account-category-new-input').fill('Bank:Savings');
+    await form.getByTestId('account-name-input').fill('Kotak');
+    await form.getByTestId('account-balance-input').fill('abc');
+    await form.getByTestId('account-submit').click();
+    await expect(form.getByText('Remove the colon from the category name.')).toBeVisible();
+    await expect(form.getByText('Enter an amount above zero, using digits only.')).toBeVisible();
+    await expect(form.getByTestId('account-name-input')).toHaveValue('Kotak');
+
+    await form.getByRole('button', { name: 'Cancel' }).click();
+    await expect(form).toHaveCount(0);
+    await expect(page.getByText('No accounts yet.')).toBeVisible();
+  });
+
+  test('a rejected save shows the server message and adds nothing', async ({ page }) => {
+    await page.route('**/api/accounts', async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({ status: 400, contentType: 'application/json', body: '{"detail":"Account already exists"}' });
+      } else {
+        await route.continue();
+      }
     });
+    await openBalanceSheet(page);
+    await page.getByRole('button', { name: 'Add account', exact: true }).first().click();
+    const form = page.locator('form[data-add-form]');
+    await form.getByTestId('account-category-select').selectOption('__new');
+    await form.getByTestId('account-category-new-input').fill('Bank');
+    await form.getByTestId('account-name-input').fill('Duplicate');
+    await form.getByTestId('account-balance-input').fill('100');
+    await form.getByTestId('account-submit').click();
 
-    await expect(page.getByText(accountName)).toBeVisible();
-
-    await page.getByTestId('display-currency-select').selectOption('USD');
-    await page.waitForTimeout(500);
-
-    const summary = page.getByTestId('networth-summary');
-    await expect(summary.getByText(/Assets:/)).toBeVisible();
-    await expect(summary.getByText(/Net Worth:/)).toBeVisible();
-    await expect(summary.getByText('$10,000.00').first()).toBeVisible();
+    await expect(form.getByRole('alert')).toHaveText('Account already exists');
+    await expect(page.getByText('No accounts yet.')).toBeVisible();
   });
 
-  test('complete workflow: create liability account and view negative impact on net worth', async ({ page }) => {
-    const timestamp = Date.now();
-    const accountName = `Visa${timestamp}`;
+  test('selecting a category in Where it sits opens it on the balance sheet', async ({ page }) => {
+    const stamp = Date.now();
+    const funds = `Funds${stamp}`;
+    const bank = `Bank${stamp}`;
+    await addAccount(page, { type: 'Assets', category: funds, name: `Index${stamp}`, currency: 'INR', balance: '1500000' });
+    await addAccount(page, { type: 'Assets', category: bank, name: `Savings${stamp}`, currency: 'INR', balance: '500000' });
+    await page.getByRole('button', { name: 'Collapse all' }).click();
 
-    await createAccount(page, {
-      type: 'Liabilities',
-      category: `CreditCard${timestamp}`,
-      name: accountName,
-      currency: 'USD',
-      balance: '5000',
+    await page.getByRole('tab', { name: 'Overview' }).click();
+    await expect(page.getByTestId('networth-value')).toHaveText('₹20,00,000');
+    const breakdown = page.getByTestId('holdings-breakdown');
+    await expect(breakdown).toContainText('75% of assets');
+    await breakdown.getByRole('button', { name: new RegExp(`^${bank}, ₹5.00 L`) }).click();
+
+    await expect(page).toHaveURL(/#balance-sheet$/);
+    await expect(page.getByRole('tab', { name: 'Balance sheet' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId(`bs-group-${bank}`)).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId(`bs-group-${funds}`)).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('tabpanel').getByText(`Savings${stamp}`)).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole('tab', { name: 'Balance sheet' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('the chart switches to one line per category and can show a single category', async ({ page }) => {
+    const stamp = Date.now();
+    const funds = `Funds${stamp}`;
+    await addAccount(page, { type: 'Assets', category: funds, name: `Index${stamp}`, currency: 'INR', balance: '1500000' });
+    await addAccount(page, { type: 'Liabilities', category: `Loan${stamp}`, name: `Home${stamp}`, currency: 'INR', balance: '500000' });
+    await page.getByRole('tab', { name: 'Overview' }).click();
+
+    await expect(page.getByRole('img', { name: 'Net worth over time' })).toBeVisible();
+    await page.getByRole('button', { name: 'By category' }).click();
+    await expect(page.getByRole('img', { name: 'Value of each category over time, one line per category' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'All categories' })).toHaveAttribute('aria-pressed', 'true');
+
+    await page.getByRole('group', { name: 'Category' }).getByRole('button', { name: funds }).click();
+    await expect(page.getByRole('img', { name: `${funds} value over time` })).toBeVisible();
+    await expect(page.getByTestId('networth-label')).toHaveText(funds);
+    await expect(page.getByTestId('networth-value')).toHaveText('₹15,00,000');
+
+    await page.getByRole('button', { name: '3M' }).click();
+    await expect(page.getByRole('button', { name: '3M' })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Net worth', exact: true }).click();
+    await expect(page.getByTestId('networth-label')).toHaveText('Net worth');
+    await expect(page.getByTestId('networth-value')).toHaveText('₹10,00,000');
+  });
+
+  test('P/L compares each category with its value a year ago', async ({ page, request }) => {
+    const stamp = Date.now();
+    const category = `Funds${stamp}`;
+    await addAccount(page, { type: 'Assets', category, name: `Index${stamp}`, currency: 'INR', balance: '1500000' });
+
+    const accounts = await request.get(`${BACKEND_URL}/api/accounts?display_currency=INR`, {
+      headers: { Authorization: `Bearer ${token}` },
     });
+    const account = (await accounts.json()).find((a: { name: string }) => a.name.endsWith(`Index${stamp}`));
+    const seeded = await request.post(`${BACKEND_URL}/api/accounts/${account.id}/balance`, {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { amount: '1000000', currency: 'INR', date: daysAgo(400) },
+    });
+    expect(seeded.ok()).toBeTruthy();
 
-    await expect(page.getByText(accountName)).toBeVisible();
-
-    await page.getByTestId('display-currency-select').selectOption('USD');
-    await page.waitForTimeout(500);
-
-    const summary = page.getByTestId('networth-summary');
-    await expect(summary.getByText(/Liabilities:/)).toBeVisible();
-    // Net worth goes negative when the only account is a liability.
-    await expect(summary.getByText('-$5,000.00')).toBeVisible();
+    await page.reload();
+    const group = page.getByTestId(`bs-group-${category}`);
+    await expect(group).toContainText('+₹5.00 L');
+    await expect(page.getByTestId('bs-net-worth')).toContainText('+₹5.00 L');
   });
 
-  test('display currency dropdown defaults to INR on a fresh dashboard load', async ({ page }) => {
-    await expect(page.getByTestId('display-currency-select')).toHaveValue('INR');
+  test('with no accounts the overview offers to import statements or add accounts by hand', async ({ page }) => {
+    await expect(page.getByTestId('display-currency-select')).toContainText('INR');
+    await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+    const empty = page.getByTestId('networth-empty');
+    await expect(empty.getByRole('heading', { name: 'Add your accounts to see your net worth' })).toBeVisible();
+    await expect(page.getByTestId('networth-chart')).toHaveCount(0);
+
+    await empty.getByRole('button', { name: 'Import statements' }).click();
+    await expect(page.getByRole('heading', { name: 'Import your statements' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('heading', { name: 'Import your statements' })).not.toBeVisible();
+
+    await empty.getByRole('button', { name: 'manually add accounts' }).click();
+    await expect(page).toHaveURL(/#balance-sheet$/);
+    const form = page.locator('form[data-add-form]');
+    await expect(form).toBeVisible();
+    await expect(form.getByTestId('account-category-new-input')).toBeFocused();
+
+    await page.getByRole('tab', { name: 'Overview' }).click();
+    await page.getByRole('tab', { name: 'Balance sheet' }).click();
+    await expect(form).toHaveCount(0);
   });
 
-  test('multi-currency workflow: switching display currency converts every row, not just totals', async ({ page, request }) => {
-    const timestamp = Date.now();
-    const usdAccount = `USD${timestamp}`;
-    const inrAccount = `INR${timestamp}`;
+  test('switching display currency converts every row, not just totals', async ({ page, request }) => {
+    const stamp = Date.now();
+    const category = `Bank${stamp}`;
     const rate = 83;
-
     await seedExchangeRate(request, 'USD', 'INR', rate);
 
-    await createAccount(page, {
-      type: 'Assets',
-      category: `Bank${timestamp}`,
-      name: usdAccount,
-      currency: 'USD',
-      balance: '1000',
-    });
-    await createAccount(page, {
-      type: 'Assets',
-      category: `Bank${timestamp}`,
-      name: inrAccount,
-      currency: 'INR',
-      balance: '50000',
-    });
+    await addAccount(page, { type: 'Assets', category, name: `USD${stamp}`, currency: 'USD', balance: '1000' });
+    await addAccount(page, { type: 'Assets', category, name: `INR${stamp}`, currency: 'INR', balance: '50000' });
 
-    await expect(page.getByText(usdAccount)).toBeVisible();
-    await expect(page.getByText(inrAccount)).toBeVisible();
-    // Dashboard defaults to INR — the USD account's row should already be
-    // shown converted, not in raw USD digits.
-    await expect(page.getByText(formatCurrency(1000 * rate, 'INR'))).toBeVisible();
-    await expect(page.getByText(formatCurrency(50000, 'INR'))).toBeVisible();
+    await expect(page.getByText('₹83,000', { exact: true })).toBeVisible();
+    await expect(page.getByText('₹50,000', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('bs-total-assets')).toHaveText('₹1,33,000');
 
-    const summary = page.getByTestId('networth-summary');
-    await expect(summary.getByText('Net Worth Summary (INR)')).toBeVisible();
-    await expect(summary.getByText(/Net Worth:/)).toBeVisible();
-
-    // Switching to USD must convert the INR row too, and leave the USD row
-    // unchanged (same-currency short circuit).
-    await page.getByTestId('display-currency-select').selectOption('USD');
-    await page.waitForTimeout(500);
-    await expect(page.getByText(formatCurrency(1000, 'USD'))).toBeVisible();
-    await expect(page.getByText(formatCurrency(50000 / rate, 'USD'))).toBeVisible();
-    await expect(summary.getByText('Net Worth Summary (USD)')).toBeVisible();
+    await chooseCurrency(page.getByTestId('display-currency-select'), 'USD');
+    await expect(page.getByText('$1,000', { exact: true })).toBeVisible();
+    await expect(page.getByText(`$${Math.round(50000 / rate).toLocaleString('en-US')}`, { exact: true })).toBeVisible();
   });
 
   test('triangulated conversion: no direct rate between two currencies still converts via USD', async ({ page, request }) => {
-    const timestamp = Date.now();
-    const eurAccount = `EUR${timestamp}`;
-
-    // Only USD-anchored legs are seeded — no direct or inverse EUR<->JPY
-    // rate exists anywhere. Conversion can only succeed by triangulating
-    // EUR -> USD -> JPY.
+    const stamp = Date.now();
     await seedExchangeRate(request, 'USD', 'EUR', 0.5);
     await seedExchangeRate(request, 'USD', 'JPY', 100);
 
-    await createAccount(page, {
-      type: 'Assets',
-      category: `Bank${timestamp}`,
-      name: eurAccount,
-      currency: 'EUR',
-      balance: '100',
-    });
+    await addAccount(page, { type: 'Assets', category: `Bank${stamp}`, name: `EUR${stamp}`, currency: 'EUR', balance: '100' });
+    await chooseCurrency(page.getByTestId('display-currency-select'), 'JPY');
 
-    await expect(page.getByText(eurAccount)).toBeVisible();
-
-    await page.getByTestId('display-currency-select').selectOption('JPY');
-    await page.waitForTimeout(500);
-
-    // 100 EUR -> USD (via inverse of 0.5) -> JPY (via 100) = 20,000 JPY.
-    await expect(page.getByText(formatCurrency(20000, 'JPY')).first()).toBeVisible();
+    await expect(page.getByTestId('bs-total-assets')).toHaveText('¥20,000');
     await expect(page.getByText('rate unavailable', { exact: true })).not.toBeVisible();
   });
 
-  test('rate unavailable: switching to a currency with no conversion path flags the row instead of guessing', async ({ page }) => {
-    const timestamp = Date.now();
-    const accountName = `NoRate${timestamp}`;
+  test('a currency with no conversion path flags the row instead of guessing', async ({ page }) => {
+    const stamp = Date.now();
+    await addAccount(page, { type: 'Assets', category: `Bank${stamp}`, name: `NoRate${stamp}`, currency: 'GBP', balance: '100' });
 
-    await createAccount(page, {
-      type: 'Assets',
-      category: `Bank${timestamp}`,
-      name: accountName,
-      currency: 'GBP',
-      balance: '100',
-    });
-
-    await expect(page.getByText(accountName)).toBeVisible();
-
-    // No GBP<->CAD rate, direct/inverse/USD-bridged, is ever seeded in this
-    // suite (no test seeds USD->GBP), so this must surface as unavailable
-    // rather than silently showing a wrong number.
-    await page.getByTestId('display-currency-select').selectOption('CAD');
-    await page.waitForTimeout(500);
-
+    await chooseCurrency(page.getByTestId('display-currency-select'), 'CAD');
     await expect(page.getByText('rate unavailable', { exact: true })).toBeVisible();
-    const summary = page.getByTestId('networth-summary');
-    await expect(summary.getByText(/exchange rate unavailable/i)).toBeVisible();
+
+    await page.getByRole('tab', { name: 'Overview' }).click();
+    await expect(page.getByTestId('networth-summary').getByText(/exchange rate unavailable for CAD/)).toBeVisible();
   });
 
-  test('navigation and page load', async ({ page }) => {
-    // "/" redirects an authenticated user to "/networth" — go there directly
-    // and confirm it lands and renders correctly. Already authenticated from
-    // beforeEach: the root path's own auth check decides the redirect, so
-    // wait for that instead of racing it with an immediate isVisible() check
-    // (which can catch the page mid-redirect) — a longer timeout absorbs
-    // that race.
-    await page.goto('/');
-    await page.waitForURL(/.*networth/, { timeout: 10000 });
+  test('users only see their own accounts', async ({ page }) => {
+    const stamp = Date.now();
+    const first = `User1Account${stamp}`;
+    await addAccount(page, { type: 'Assets', category: `Bank${stamp}`, name: first, currency: 'USD', balance: '100' });
 
-    await expect(page.getByText('Net Worth Summary')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Add Account' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Account Hierarchy' })).toBeVisible();
-    await expect(page.getByTestId('networth-summary')).toBeVisible();
-  });
-
-  test('data isolation: users can only see their own accounts', async ({ page }) => {
-    const timestamp = Date.now();
-
-    const user1AccountName = `User1Account${timestamp}`;
-    await createAccount(page, {
-      type: 'Assets',
-      category: `Bank${timestamp}`,
-      name: user1AccountName,
-      currency: 'USD',
-      balance: '100',
-    });
-    await expect(page.getByText(user1AccountName)).toBeVisible();
-
-    await page.getByRole('button', { name: /Logout/i }).click();
-    await page.waitForURL(/.*login/, { timeout: 3000 });
-
-    const user2 = {
-      email: `networthuser2${timestamp}@example.com`,
-      username: `networthuser2${timestamp}`,
-      password: 'Test123!@#'
-    };
-
-    await page.goto('/register');
-    await page.getByLabel(/Email/i).fill(user2.email);
-    await page.getByLabel(/^Username/i).fill(user2.username);
-    await page.locator('input[name="password"]').fill(user2.password);
-    await page.getByRole('button', { name: /Create account/i }).click();
-    await page.waitForURL(/.*networth/, { timeout: 5000 });
-
-    // User 2 should NOT see User 1's account.
-    await expect(page.getByText(user1AccountName)).not.toBeVisible();
-
-    const user2AccountName = `User2Account${timestamp}`;
-    await createAccount(page, {
-      type: 'Assets',
-      category: `Bank${timestamp}`,
-      name: user2AccountName,
-      currency: 'USD',
-      balance: '200',
-    });
-
-    await expect(page.getByText(user2AccountName)).toBeVisible();
-    await expect(page.getByText(user1AccountName)).not.toBeVisible();
+    const secondToken = await createUserToken('networthuser2');
+    await page.evaluate((value) => window.localStorage.setItem('token', value), secondToken);
+    await openNetWorth(page);
+    await openBalanceSheet(page);
+    await expect(page.getByRole('tabpanel').getByText(first)).toHaveCount(0);
+    await expect(page.getByText('No accounts yet.')).toBeVisible();
   });
 });

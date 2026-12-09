@@ -1,31 +1,17 @@
 "use client";
 
+import { NetWorthConsentGate } from "@/components/NetWorthConsentGate";
+import { RequireAuth } from "@/components/RequireAuth";
 import { NetWorthDashboard } from "@/components/NetWorthDashboard";
-import { useAuth } from "@/contexts/AuthContext";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
 
 export default function NetWorthPage() {
-  const { isAuthenticated, loading } = useAuth();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (!loading && !isAuthenticated) {
-      router.push("/login");
-    }
-  }, [isAuthenticated, loading, router]);
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <p className="text-lg">Loading...</p>
+  return (
+    <RequireAuth>
+      <div className="min-h-[calc(100vh-53px)] bg-fj-bg text-fj-ink">
+        <NetWorthConsentGate>
+          <NetWorthDashboard />
+        </NetWorthConsentGate>
       </div>
-    );
-  }
-
-  if (!isAuthenticated) {
-    return null;
-  }
-
-  return <NetWorthDashboard />;
+    </RequireAuth>
+  );
 }

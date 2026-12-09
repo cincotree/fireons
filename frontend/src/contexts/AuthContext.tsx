@@ -2,11 +2,14 @@
 
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { getBaseHttpUrl } from "@/utils/api";
+import { authFetch, getBaseHttpUrl, SESSION_EXPIRED_EVENT } from "@/utils/api";
+import { takePostLoginPath } from "@/utils/postLoginPath";
+import { clearUserHint, setUserHint } from "@/utils/userHint";
+import { REFRESH_RETRY_MS, refreshTokenIfDue } from "@/utils/session";
 
-interface User {
+export interface User {
   id: string;
-  email: string;
+  email?: string | null;
   username: string;
   full_name?: string;
   location?: string;
@@ -16,23 +19,15 @@ interface User {
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  login: (username: string, password: string) => Promise<void>;
-  register: (userData: RegisterData) => Promise<void>;
+  completeLogin: (token: string) => Promise<boolean>;
+  updateUser: (user: User) => void;
   logout: () => void;
   isAuthenticated: boolean;
 }
 
-interface RegisterData {
-  email: string;
-  username: string;
-  password: string;
-  full_name?: string;
-  location?: string;
-  primary_currency?: string;
-  invite_code?: string;
-}
-
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+const fetchCurrentUser = () => authFetch(`${getBaseHttpUrl()}/api/auth/me`);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -40,77 +35,79 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
+    const endSession = () => setUser(null);
+    window.addEventListener(SESSION_EXPIRED_EVENT, endSession);
     checkAuth();
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, endSession);
   }, []);
+
+  useEffect(() => {
+    if (loading) return;
+    if (user) setUserHint(user.username);
+    else clearUserHint();
+  }, [user, loading]);
+
+  useEffect(() => {
+    if (!user) return;
+    let lastAttempt = 0;
+    let inFlight = false;
+    const refreshOnActivity = async () => {
+      if (inFlight || Date.now() - lastAttempt < REFRESH_RETRY_MS) return;
+      lastAttempt = Date.now();
+      inFlight = true;
+      try {
+        await refreshTokenIfDue();
+      } finally {
+        inFlight = false;
+      }
+    };
+    const onVisible = async () => {
+      if (document.visibilityState !== "visible") return;
+      await refreshOnActivity();
+      fetchCurrentUser().catch((error) => console.error("Auth check failed:", error));
+    };
+    const events = ["pointerdown", "keydown", "focus"] as const;
+    events.forEach((name) => window.addEventListener(name, refreshOnActivity));
+    document.addEventListener("visibilitychange", onVisible);
+    void refreshOnActivity();
+    return () => {
+      events.forEach((name) => window.removeEventListener(name, refreshOnActivity));
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [user]);
 
   const checkAuth = async () => {
     try {
-      const token = localStorage.getItem("token");
-      if (!token) {
-        setLoading(false);
+      if (!localStorage.getItem("token")) {
         return;
       }
 
-      const baseUrl = getBaseHttpUrl();
-      const response = await fetch(`${baseUrl}/api/auth/me`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
+      const response = await fetchCurrentUser();
       if (response.ok) {
-        const userData = await response.json();
-        setUser(userData);
-      } else {
-        localStorage.removeItem("token");
+        setUser(await response.json());
       }
     } catch (error) {
       console.error("Auth check failed:", error);
-      localStorage.removeItem("token");
     } finally {
       setLoading(false);
     }
   };
 
-  const login = async (username: string, password: string) => {
+  const completeLogin = async (token: string) => {
     const baseUrl = getBaseHttpUrl();
-    const response = await fetch(`${baseUrl}/api/auth/login`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ username, password }),
+    const response = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
     });
-
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.detail || "Login failed");
+      return false;
     }
-
-    const data = await response.json();
-    localStorage.setItem("token", data.access_token);
-
-    await checkAuth();
-    router.push("/networth");
+    localStorage.setItem("token", token);
+    setUser(await response.json());
+    router.replace(takePostLoginPath());
+    return true;
   };
 
-  const register = async (userData: RegisterData) => {
-    const baseUrl = getBaseHttpUrl();
-    const response = await fetch(`${baseUrl}/api/auth/register`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(userData),
-    });
-
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.detail || "Registration failed");
-    }
-
-    await login(userData.username, userData.password);
-  };
+  const updateUser = (updated: User) => setUser(updated);
 
   const logout = () => {
     localStorage.removeItem("token");
@@ -121,8 +118,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = {
     user,
     loading,
-    login,
-    register,
+    completeLogin,
+    updateUser,
     logout,
     isAuthenticated: !!user,
   };

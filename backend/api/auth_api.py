@@ -1,55 +1,27 @@
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, EmailStr
-from sqlalchemy import func, or_, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app_config import AppSettings, get_app_settings
-from auth_utils import (
-    Token,
-    TokenData,
-    create_access_token,
-    decode_token,
-    get_password_hash,
-    verify_password,
-)
-from database.models import Invite, InviteRedemption, User
+from app_config import get_app_settings
+from auth_utils import Token, TokenData, create_user_token, decode_token
+from database.models import User
 from database.session import get_session
+from jobs.exchange_rate_lookup import SUPPORTED_CURRENCIES
+from usernames import generate_available_username, is_valid_username, username_taken
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 security = HTTPBearer()
 
 
-class UserFields(BaseModel):
-    email: EmailStr
-    username: str
-    password: str
-    full_name: Optional[str] = None
-    location: Optional[str] = None
-    primary_currency: str = "USD"
-
-    class Config:
-        from_attributes = True
-
-
-class RegisterRequest(UserFields):
-    invite_code: Optional[str] = None
-
-
-class RegistrationInfo(BaseModel):
-    invite_required: bool
-
-
-class LoginCreds(BaseModel):
-    username: str
-    password: str
-
-
 class UserResponse(BaseModel):
     id: str
-    email: EmailStr
+    email: Optional[EmailStr] = None
     username: str
     full_name: Optional[str] = None
     location: Optional[str] = None
@@ -59,20 +31,21 @@ class UserResponse(BaseModel):
         from_attributes = True
 
 
-async def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security),
-    session: AsyncSession = Depends(get_session)
-) -> User:
-    token = credentials.credentials
-    token_data = decode_token(token)
-
+def get_token_data(credentials: HTTPAuthorizationCredentials = Depends(security)) -> TokenData:
+    token_data = decode_token(credentials.credentials)
     if token_data is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Could not validate credentials",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    return token_data
 
+
+async def get_current_user(
+    token_data: TokenData = Depends(get_token_data),
+    session: AsyncSession = Depends(get_session)
+) -> User:
     result = await session.execute(
         select(User).where(User.id == token_data.user_id)
     )
@@ -88,128 +61,77 @@ async def get_current_user(
     return user
 
 
-async def consume_invite(session: AsyncSession, code: Optional[str]) -> str:
-    code = (code or "").strip()
-    invite_id = None
-    if code:
-        result = await session.execute(
-            update(Invite)
-            .where(
-                Invite.code == code,
-                Invite.revoked_at.is_(None),
-                Invite.use_count < Invite.max_uses,
-                or_(Invite.expires_at.is_(None), Invite.expires_at > func.now()),
-            )
-            .values(use_count=Invite.use_count + 1)
-            .returning(Invite.id)
-        )
-        invite_id = result.scalar_one_or_none()
-    if invite_id is None:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired invite code")
-    return invite_id
-
-
-@router.get("/registration", response_model=RegistrationInfo)
-async def get_registration_info(settings: AppSettings = Depends(get_app_settings)):
-    return RegistrationInfo(invite_required=settings.invite_only)
-
-
-@router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
-async def register(
-    user_data: RegisterRequest,
-    session: AsyncSession = Depends(get_session),
-    settings: AppSettings = Depends(get_app_settings),
-):
-    if not user_data.password:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Password is required"
-        )
-
-    result = await session.execute(
-        select(User).where(User.username == user_data.username)
-    )
-    if result.scalar_one_or_none():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Username already registered"
-        )
-
-    result = await session.execute(
-        select(User).where(User.email == user_data.email)
-    )
-    if result.scalar_one_or_none():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Email already registered"
-        )
-
-    invite_id = await consume_invite(session, user_data.invite_code) if settings.invite_only else None
-
-    hashed_password = get_password_hash(user_data.password)
-    new_user = User(
-        email=user_data.email,
-        username=user_data.username,
-        hashed_password=hashed_password,
-        full_name=user_data.full_name,
-        location=user_data.location,
-        primary_currency=user_data.primary_currency,
-    )
-
-    session.add(new_user)
-    await session.flush()
-    if invite_id is not None:
-        session.add(InviteRedemption(invite_id=invite_id, user_id=new_user.id))
-    await session.commit()
-    await session.refresh(new_user)
-
-    return UserResponse(
-        id=new_user.id,
-        email=new_user.email,
-        username=new_user.username,
-        full_name=new_user.full_name,
-        location=new_user.location,
-        primary_currency=new_user.primary_currency,
-    )
-
-
-@router.post("/login", response_model=Token)
-async def login(
-    login_data: LoginCreds,
-    session: AsyncSession = Depends(get_session)
-):
-    result = await session.execute(
-        select(User).where(User.username == login_data.username)
-    )
-    user = result.scalar_one_or_none()
-
-    if not user or not verify_password(login_data.password, user.hashed_password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect username or password",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    access_token = create_access_token(
-        data={
-            "sub": user.id,
-            "username": user.username,
-            "email": user.email
-        }
-    )
-
-    return {"access_token": access_token, "token_type": "bearer"}
-
-
 @router.get("/me", response_model=UserResponse)
 async def get_current_user_info(
     current_user: User = Depends(get_current_user)
 ):
-    return UserResponse(
-        id=current_user.id,
-        email=current_user.email,
-        username=current_user.username,
-        full_name=current_user.full_name,
-        location=current_user.location,
-        primary_currency=current_user.primary_currency,
-    )
+    return current_user
+
+
+class UsernameBody(BaseModel):
+    username: str
+
+
+@router.get("/username/suggestion", response_model=UsernameBody, dependencies=[Depends(get_current_user)])
+async def suggest_username(session: AsyncSession = Depends(get_session)):
+    return UsernameBody(username=await generate_available_username(session))
+
+
+@router.put("/username", response_model=UserResponse)
+async def change_username(
+    body: UsernameBody,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    username = body.username.strip()
+    if not is_valid_username(username):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Usernames are 3 to 20 characters: letters, numbers and underscores",
+        )
+    if await username_taken(session, username, except_user_id=current_user.id):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="That username is taken")
+    current_user.username = username
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="That username is taken")
+    return current_user
+
+
+class PrimaryCurrencyBody(BaseModel):
+    currency: str
+
+
+@router.put("/primary-currency", response_model=UserResponse)
+async def change_primary_currency(
+    body: PrimaryCurrencyBody,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    currency = body.currency.strip().upper()
+    if currency not in SUPPORTED_CURRENCIES:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Choose one of: " + ", ".join(sorted(SUPPORTED_CURRENCIES)),
+        )
+    current_user.primary_currency = currency
+    await session.commit()
+    return current_user
+
+
+@router.post("/refresh", response_model=Token)
+async def refresh_token(
+    token_data: TokenData = Depends(get_token_data),
+    current_user: User = Depends(get_current_user),
+):
+    now = int(datetime.now(timezone.utc).timestamp())
+    auth_time = token_data.auth_time or now
+    if now - auth_time > get_app_settings().session_max_days * 86400:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session expired, please sign in again",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return Token(access_token=create_user_token(current_user, auth_time), token_type="bearer")

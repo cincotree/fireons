@@ -9,6 +9,8 @@ A personal finance tracker for managing net worth and accounts.
 
 ### Setup
 
+Every environment variable is documented in [docs/environment-variables.md](docs/environment-variables.md).
+
 #### Quick start
 With [uv](https://docs.astral.sh/uv/), Node.js 22 and Docker installed, run from the repository root:
 
@@ -88,6 +90,26 @@ npm run dev
 
 Visit localhost:3000
 
+**Demo net worth data (local development only)**
+
+Sign-in needs Google or Reddit keys, so a fresh local setup has no account with data to look at. With the backend running against your local database, run from the repository root:
+
+```bash
+make seed-networth
+```
+
+This creates a new user named `DemoInvestor<hex>` with 14 accounts in rupees (mutual funds, EPF, stocks, fixed deposits, bank accounts, a home loan and a credit card) and three years of monthly balances, records their consent to net worth processing, and prints a sign-in link valid for 30 minutes. Open the link to land on the net worth page as that user. Each run creates another user.
+
+To add the same demo accounts to a user who already exists, for example the one you signed in with through Google, pass their username (shown in the app header; case does not matter):
+
+```bash
+make seed-networth USERNAME=VividBadger8087
+```
+
+If that user has not agreed to the net worth notice yet, the task records their consent. It refuses to add the accounts twice and stops with a message if no user has that username.
+
+The task only runs against a local database: it stops when `APP_ENV` is set or when `DATABASE_URL` points to any host other than `localhost`, `127.0.0.1` or the Docker Compose `postgres` service. Demo users are ordinary users. To clear the demo accounts, sign in as that user and withdraw consent on the Privacy page, which erases their net worth data.
+
 Build and run using Docker:
 ```bash
 docker build -t fireons/frontend .
@@ -96,4 +118,23 @@ docker run -p 3000:3000 fireons/frontend
 
 ### Production registration
 
-Registration is invite-only in production. See [docs/invite-only-registration.md](docs/invite-only-registration.md) for how to create and manage invites, and [infra/README.md](infra/README.md) for deploying the AWS infrastructure.
+See [infra/README.md](infra/README.md) for deploying the AWS infrastructure.
+
+### Professionals directory data
+
+The `/professionals` directory is filled from your machine, not from AWS. No scheduled job runs in production; exchange rates are fetched on demand. Details are in [docs/professionals-data.md](docs/professionals-data.md).
+
+Keys go in `backend/.env`: `GOOGLE_API_KEY` for the Google Places export and `TAVILY_API_KEY` for enrichment. Migrations are applied by the deploy (`scripts/deploy-api.sh`), so production is ready after the first release. Only if you run these before that release, apply them yourself first (`make migrate` with `DATABASE_URL` set). Run these from one machine only, because the usage counters and the export CSV live in `backend/exports/`.
+
+```bash
+make daily     # export and import Google places, enrich them via Tavily, check sites for NRI signals
+make weekly    # scrape SEBI RIAs, SEBI research analysts, Fee-Only India and FPSB CFPs
+```
+
+To load production, set the database for that command only (never `export` it in a shell that also runs the e2e tests):
+
+```bash
+DATABASE_URL='postgresql+psycopg://...?sslmode=require' make daily
+```
+
+`make daily` stops at the first failing step. `make weekly` continues past a failing source and exits non-zero if any failed. Scrape registers weekly rather than daily, because a register row is delisted after two consecutive missed runs.

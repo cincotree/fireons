@@ -1,9 +1,8 @@
-import Link from 'next/link';
 import { Metadata } from 'next';
-import { appRoutes } from '@/lib/config';
 import PpfCalculator from '@/components/PpfCalculator';
 import EmbedCodeSnippet from '@/components/EmbedCodeSnippet';
 import FaqSection from '@/components/FaqSection';
+import JoinLink from '@/components/JoinLink';
 
 export const metadata: Metadata = {
   title: 'PPF Calculator for FIRE - Fireons',
@@ -79,12 +78,8 @@ export default function PpfCalculatorPage() {
           <p className="text-xl text-gray-600 mb-8">
             Join Fireons to track your real net worth toward this goal, not just a one-time estimate
           </p>
-          <Link
-            href={appRoutes.waitlist}
-            className="inline-block bg-blue-800 text-white px-8 py-4 rounded-lg text-lg font-semibold hover:bg-blue-900 transition-colors shadow-lg"
-          >
-            Join the Waitlist
-          </Link>
+          <JoinLink
+            className="inline-block bg-blue-800 text-white px-8 py-4 rounded-lg text-lg font-semibold hover:bg-blue-900 transition-colors shadow-lg" />
         </div>
       </section>
     </div>

@@ -7,8 +7,10 @@ from typing import Optional
 
 from database.session import get_session
 from database.models import AccountType, User
+from jobs.exchange_rate_lookup import ensure_rates
 from database.repository import AccountRepository, BalanceRepository, ExchangeRateRepository
 from api.auth_api import get_current_user
+from api.consent_api import require_net_worth_consent
 
 router = APIRouter(prefix="", tags=["accounts"])
 
@@ -110,6 +112,12 @@ async def list_accounts(
             )
         )
 
+    await ensure_rates(
+        session,
+        {account.currency for account in accounts} | {display_currency},
+        {date_type.today()},
+    )
+
     balances = await balance_repo.get_latest_balances(user_id=current_user.id)
     balance_map = {
         (entry.account_id, entry.currency): entry.amount
@@ -153,7 +161,7 @@ async def list_accounts(
 @router.post("/accounts", response_model=AccountResponse)
 async def create_account(
     account_data: AccountCreate,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_net_worth_consent),
     session: AsyncSession = Depends(get_session),
 ):
     account_repo = AccountRepository(session)
@@ -243,7 +251,7 @@ async def update_account_full(
 async def create_balance(
     account_id: str,
     balance_data: BalanceCreate,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_net_worth_consent),
     session: AsyncSession = Depends(get_session),
 ):
     account_repo = AccountRepository(session)
@@ -529,15 +537,28 @@ async def get_networth_history(
     balance_repo = BalanceRepository(session)
     rate_repo = ExchangeRateRepository(session)
 
-    # Baseline: latest balance per account as of the day before start_date.
-    # This seeds the running state so balances recorded before the range carry forward.
     baseline_date = start_date - timedelta(days=1)
     baseline_balances = await balance_repo.get_latest_balances(
         user_id=current_user.id,
         as_of_date=baseline_date,
     )
-    # account_id -> (converted_amount_in_target_currency, account_type)
-    account_latest: dict[str, tuple[Decimal, AccountType]] = {}
+
+    # All balance entries within the requested range (no currency filter)
+    balances = await balance_repo.get_history(
+        start_date=start_date,
+        end_date=end_date,
+        user_id=current_user.id,
+    )
+
+    await ensure_rates(
+        session,
+        {b.currency for b in baseline_balances} | {b.currency for b in balances} | {currency},
+        {baseline_date} | {b.date for b in balances},
+    )
+
+    # Baseline: latest balance per account as of the day before start_date.
+    # This seeds the running state so balances recorded before the range carry forward.
+    account_latest: dict[str, tuple[Decimal, AccountType, str]] = {}
     accounts_with_missing_rates: set[str] = set()
     for b in baseline_balances:
         # Only include balance in the account's native currency (matches /accounts logic)
@@ -552,14 +573,13 @@ async def get_networth_history(
         if not conversion.rate_available:
             accounts_with_missing_rates.add(b.account_id)
             continue
-        account_latest[b.account_id] = (conversion.amount, b.account.account_type)
+        account_latest[b.account_id] = (
+            conversion.amount,
+            b.account.account_type,
+            _category_key(b.account.name, b.account.account_type),
+        )
 
-    # All balance entries within the requested range (no currency filter)
-    balances = await balance_repo.get_history(
-        start_date=start_date,
-        end_date=end_date,
-        user_id=current_user.id,
-    )
+    baseline = _snapshot(baseline_date.isoformat(), account_latest) if account_latest else None
 
     # Group by date, filtering to account native currency only
     date_entries: dict[str, list] = {}
@@ -586,26 +606,45 @@ async def get_networth_history(
                 accounts_with_missing_rates.add(b.account_id)
                 account_latest.pop(b.account_id, None)
                 continue
-            account_latest[b.account_id] = (conversion.amount, b.account.account_type)
+            account_latest[b.account_id] = (
+                conversion.amount,
+                b.account.account_type,
+                _category_key(b.account.name, b.account.account_type),
+            )
 
-        total_assets = Decimal(0)
-        total_liabilities = Decimal(0)
-        for amount, account_type in account_latest.values():
-            if account_type == AccountType.ASSETS:
-                total_assets += amount
-            elif account_type == AccountType.LIABILITIES:
-                total_liabilities += amount
-
-        result.append({
-            "date": date_str,
-            "total_assets": float(total_assets),
-            "total_liabilities": float(total_liabilities),
-            "net_worth": float(total_assets - total_liabilities),
-        })
+        result.append(_snapshot(date_str, account_latest))
 
     return {
         "data": result,
+        "baseline": baseline,
         "accounts_with_missing_rates": sorted(accounts_with_missing_rates),
+    }
+
+
+def _category_key(account_name: str, account_type: AccountType) -> str:
+    parts = account_name.split(":")
+    category = parts[1] if len(parts) > 1 else "Other"
+    return f"{account_type.value}:{category}"
+
+
+def _snapshot(date_str: str, account_latest: dict[str, tuple[Decimal, AccountType, str]]) -> dict:
+    total_assets = Decimal(0)
+    total_liabilities = Decimal(0)
+    categories: dict[str, Decimal] = {}
+    for amount, account_type, category_key in account_latest.values():
+        if account_type == AccountType.ASSETS:
+            total_assets += amount
+        elif account_type == AccountType.LIABILITIES:
+            total_liabilities += amount
+        else:
+            continue
+        categories[category_key] = categories.get(category_key, Decimal(0)) + amount
+    return {
+        "date": date_str,
+        "total_assets": float(total_assets),
+        "total_liabilities": float(total_liabilities),
+        "net_worth": float(total_assets - total_liabilities),
+        "categories": {key: float(value) for key, value in sorted(categories.items())},
     }
 
 
