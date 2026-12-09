@@ -8,22 +8,14 @@ RUN npm ci
 
 COPY . .
 
+ARG NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
+ENV NEXT_DIST_DIR=out
+
 RUN npm run build
 
-# Production image, copy all files and run next
-FROM node:20-alpine AS runner
+FROM nginx:alpine AS runner
 
-WORKDIR /app
+COPY --from=builder /app/out /usr/share/nginx/html
 
-ENV NODE_ENV production
-
-COPY package*.json ./
-
-RUN npm ci --only=production
-
-COPY --from=builder /app/.next ./.next
-COPY --from=builder /app/next.config.ts ./
-
-EXPOSE 3000
-
-CMD ["npm", "start"]
+EXPOSE 80
