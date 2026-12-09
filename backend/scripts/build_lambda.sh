@@ -18,7 +18,7 @@ uv pip install \
   -r build/requirements.txt
 
 cp app.py app_config.py auth_utils.py build_info.py consent.py oauth_providers.py secrets_source.py usernames.py run.sh build/package/
-cp -R api database ingestion jobs scraping build/package/
+cp -R api database fire_health ingestion jobs scraping build/package/
 
 COMMIT="$(git rev-parse HEAD)"
 if [ -n "$(git status --porcelain)" ]; then
