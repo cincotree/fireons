@@ -75,7 +75,7 @@ test.describe('Net worth consent', () => {
 
   test('opening Net Worth after the session expired asks to sign in and then returns there', async ({ page }) => {
     await signIn(page, 'consentexpired');
-    await page.goto('/privacy');
+    await page.goto('/profile');
     await expect(page.getByTestId('consent-status')).toContainText('You agreed to notice version 1.0');
 
     await expireSession(page);
@@ -109,7 +109,7 @@ test.describe('Net worth consent', () => {
     expect(await page.evaluate(() => window.localStorage.getItem('token'))).toBeNull();
   });
 
-  test('withdrawing on the Privacy page erases the data and gates the dashboard again', async ({ page }) => {
+  test('withdrawing on the Profile page erases the data and gates the dashboard again', async ({ page }) => {
     await signIn(page, 'consentwithdraw', false);
     await page.goto('/networth');
     await page.getByRole('checkbox').check();
@@ -119,7 +119,7 @@ test.describe('Net worth consent', () => {
     await addAccount(page, { type: 'Assets', category: 'Bank', name: 'ConsentEraseAccount', currency: 'INR', balance: '250' });
     await expect(page.getByRole('tabpanel').getByText('ConsentEraseAccount')).toBeVisible();
 
-    await page.getByRole('link', { name: 'Privacy' }).click();
+    await page.getByRole('link', { name: 'Your profile' }).click();
     await expect(page.getByTestId('consent-status')).toContainText('You agreed to notice version 1.0');
     await page.getByRole('button', { name: 'Withdraw consent and delete my net worth data' }).click();
     await page.getByRole('button', { name: 'Keep my data' }).click();

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { chooseCurrency } from './support/currency';
 import { signIn } from './support/session';
 
 const unique = (prefix: string) => `${prefix}_${Date.now().toString().slice(-8)}`;
@@ -86,5 +87,16 @@ test.describe('Changing your username', () => {
     await page.goto('/profile');
 
     await expect(page).toHaveURL(/\/login/, { timeout: 30000 });
+  });
+
+  test('the base currency set on the profile is the one net worth opens in', async ({ page }) => {
+    await openProfile(page, 'basecur');
+    await expect(page.getByTestId('primary-currency-select')).toContainText('INR');
+
+    await chooseCurrency(page.getByTestId('primary-currency-select'), 'GBP');
+    await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
+
+    await page.goto('/networth');
+    await expect(page.getByTestId('display-currency-select')).toContainText('GBP');
   });
 });

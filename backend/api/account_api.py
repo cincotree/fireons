@@ -7,6 +7,7 @@ from typing import Optional
 
 from database.session import get_session
 from database.models import AccountType, User
+from jobs.exchange_rate_lookup import ensure_rates
 from database.repository import AccountRepository, BalanceRepository, ExchangeRateRepository
 from api.auth_api import get_current_user
 from api.consent_api import require_net_worth_consent
@@ -110,6 +111,12 @@ async def list_accounts(
                 is_active=True
             )
         )
+
+    await ensure_rates(
+        session,
+        {account.currency for account in accounts} | {display_currency},
+        {date_type.today()},
+    )
 
     balances = await balance_repo.get_latest_balances(user_id=current_user.id)
     balance_map = {
@@ -530,13 +537,27 @@ async def get_networth_history(
     balance_repo = BalanceRepository(session)
     rate_repo = ExchangeRateRepository(session)
 
-    # Baseline: latest balance per account as of the day before start_date.
-    # This seeds the running state so balances recorded before the range carry forward.
     baseline_date = start_date - timedelta(days=1)
     baseline_balances = await balance_repo.get_latest_balances(
         user_id=current_user.id,
         as_of_date=baseline_date,
     )
+
+    # All balance entries within the requested range (no currency filter)
+    balances = await balance_repo.get_history(
+        start_date=start_date,
+        end_date=end_date,
+        user_id=current_user.id,
+    )
+
+    await ensure_rates(
+        session,
+        {b.currency for b in baseline_balances} | {b.currency for b in balances} | {currency},
+        {baseline_date} | {b.date for b in balances},
+    )
+
+    # Baseline: latest balance per account as of the day before start_date.
+    # This seeds the running state so balances recorded before the range carry forward.
     account_latest: dict[str, tuple[Decimal, AccountType, str]] = {}
     accounts_with_missing_rates: set[str] = set()
     for b in baseline_balances:
@@ -559,13 +580,6 @@ async def get_networth_history(
         )
 
     baseline = _snapshot(baseline_date.isoformat(), account_latest) if account_latest else None
-
-    # All balance entries within the requested range (no currency filter)
-    balances = await balance_repo.get_history(
-        start_date=start_date,
-        end_date=end_date,
-        user_id=current_user.id,
-    )
 
     # Group by date, filtering to account native currency only
     date_entries: dict[str, list] = {}

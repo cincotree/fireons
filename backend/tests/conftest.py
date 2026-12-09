@@ -175,3 +175,15 @@ async def grant_net_worth_consent(session: AsyncSession, user: User) -> None:
         )
     )
     await session.flush()
+
+
+@pytest.fixture(autouse=True)
+def no_live_exchange_rate_lookup(monkeypatch):
+    from jobs import exchange_rate_lookup
+    from jobs.config import ExchangeRateSettings
+
+    monkeypatch.setattr(
+        exchange_rate_lookup,
+        "get_exchange_rate_settings",
+        lambda: ExchangeRateSettings(exchange_rate_lookup_enabled=False),
+    )

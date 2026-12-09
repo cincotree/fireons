@@ -2,7 +2,7 @@
 
 ## What runs in production
 
-Only the scheduled Fargate job `exchange_rate_sync` (daily at 20:30 UTC, see `scheduled_jobs` in `infra/environments/production/variables.tf`). The jobs image contains only `jobs/` and `database/`, and `backend/jobs/registry.py` registers no scraper or enrichment job. Nothing that fills the directory runs in AWS.
+Nothing is scheduled. The on-demand Fargate job `exchange_rate_sync` only refreshes exchange rates (see `scheduled_jobs` in `infra/environments/production/variables.tf`, empty by default). The jobs image contains only `jobs/` and `database/`, and `backend/jobs/registry.py` registers no scraper or enrichment job. Nothing that fills the directory runs in AWS.
 
 The API (Lambda) only reads the registry tables. It makes no calls to Google or Tavily, and needs no keys for them.
 

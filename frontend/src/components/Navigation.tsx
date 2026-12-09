@@ -68,9 +68,6 @@ export default function Navigation() {
                 <Link href="/fire-health" className={linkClass("/fire-health")}>
                   FIRE Health
                 </Link>
-                <Link href="/privacy" className={linkClass("/privacy")}>
-                  Privacy
-                </Link>
               </div>
             )}
           </div>
@@ -117,9 +114,6 @@ export default function Navigation() {
               </Link>
               <Link href="/fire-health" className={linkClass("/fire-health")}>
                 FIRE Health
-              </Link>
-              <Link href="/privacy" className={linkClass("/privacy")}>
-                Privacy
               </Link>
             </div>
             <div className="mt-2 flex items-center justify-between gap-3 border-t border-slate-200/80 px-4 pt-3">

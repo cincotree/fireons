@@ -52,10 +52,5 @@ variable "scheduled_jobs" {
     job                 = string
     schedule_expression = string
   }))
-  default = {
-    exchange-rate-sync = {
-      job                 = "exchange_rate_sync"
-      schedule_expression = "cron(30 20 * * ? *)"
-    }
-  }
+  default = {}
 }

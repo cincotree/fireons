@@ -22,6 +22,7 @@ export default function RootLayout({
     <html lang="en">
       <body
         className={`${customFont.className} antialiased`}
+        style={{ fontFamily: `${customFont.style.fontFamily}, "Dirham Sign"` }}
       >
         <AuthProvider>
           <Navigation />

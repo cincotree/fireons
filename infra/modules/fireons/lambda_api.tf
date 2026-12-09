@@ -111,7 +111,6 @@ resource "aws_lambda_function" "api" {
       DB_NULL_POOL                 = "false"
       POOL_SIZE                    = "1"
       MAX_OVERFLOW                 = "1"
-      EXCHANGE_RATE_SYNC_ENABLED   = "false"
     }
   }
 
