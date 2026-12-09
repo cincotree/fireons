@@ -62,7 +62,7 @@ export function NetWorthNotice({ version }: { version: string }) {
         <h3 className="font-semibold text-gray-900">5. Your choices and rights</h3>
         <ul className="mt-1 list-disc pl-5 space-y-1">
           <li>
-            You can withdraw consent at any time on the Privacy page. We then stop processing and
+            You can withdraw consent at any time on your Profile page. We then stop processing and
             erase your net worth data. What we did before you withdrew stays lawful.
           </li>
           <li>

@@ -86,8 +86,10 @@ class OpenRouterExtractor:
         return self.parse_response(body, tool["name"])
 
     def _post(self, payload: dict) -> dict:
+        if not self._api_key.strip():
+            raise LLMProviderError("OPENROUTER_API_KEY is not set")
         url = f"{self._base_url}/chat/completions"
-        headers = {"Authorization": f"Bearer {self._api_key}"}
+        headers = {"Authorization": f"Bearer {self._api_key.strip()}"}
         attempts = len(self._retry_delays) + 1
         for attempt in range(attempts):
             is_last = attempt == attempts - 1

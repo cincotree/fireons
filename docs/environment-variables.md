@@ -65,10 +65,8 @@ The buttons only show for a provider when both its id and secret are set. See `d
 | --- | --- | --- |
 | `JOBS_RUN_LOCALLY` | `false` | Run admin-triggered jobs in-process instead of on Fargate. `true` in `.env.sample` and the e2e backend. |
 | `PROJECT` | `fireons` | Prefix for the Fargate jobs name. |
-| `EXCHANGE_RATE_SYNC_ENABLED` | `true` | In-process nightly exchange rate sync. |
-| `EXCHANGE_RATE_API_URL` | `https://open.er-api.com/v6/latest/{base}` | Rates source. |
-| `EXCHANGE_RATE_BASE_CURRENCY`, `EXCHANGE_RATE_QUOTE_CURRENCY` | `USD`, `INR` | Pair to sync. |
-| `EXCHANGE_RATE_SYNC_HOUR_UTC`, `EXCHANGE_RATE_SYNC_MINUTE_UTC` | `20`, `30` | When the sync runs. |
+| `EXCHANGE_RATE_LOOKUP_ENABLED` | `true` | Fetch missing exchange rates on demand from Frankfurter when a page needs them. |
+| `EXCHANGE_RATE_HISTORY_API_URL` | `https://api.frankfurter.dev/v1` | Rates source (free, no key, daily rates by date). |
 
 ### Registry scraper and enrichment
 

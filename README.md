@@ -122,7 +122,7 @@ See [infra/README.md](infra/README.md) for deploying the AWS infrastructure.
 
 ### Professionals directory data
 
-The `/professionals` directory is filled from your machine, not from AWS. The only job that runs in production is `exchange_rate_sync`. Details are in [docs/professionals-data.md](docs/professionals-data.md).
+The `/professionals` directory is filled from your machine, not from AWS. No scheduled job runs in production; exchange rates are fetched on demand. Details are in [docs/professionals-data.md](docs/professionals-data.md).
 
 Keys go in `backend/.env`: `GOOGLE_API_KEY` for the Google Places export and `TAVILY_API_KEY` for enrichment. Migrations are applied by the deploy (`scripts/deploy-api.sh`), so production is ready after the first release. Only if you run these before that release, apply them yourself first (`make migrate` with `DATABASE_URL` set). Run these from one machine only, because the usage counters and the export CSV live in `backend/exports/`.
 

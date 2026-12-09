@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { chooseCurrency } from './currency';
 
 export interface NewAccount {
   type: 'Assets' | 'Liabilities';
@@ -33,7 +34,7 @@ export async function addAccount(page: Page, account: NewAccount) {
   }
   await form.getByTestId('account-name-input').fill(account.name);
   if (account.note) await form.getByTestId('account-note-input').fill(account.note);
-  await form.getByTestId('account-currency-select').selectOption(account.currency);
+  await chooseCurrency(form.getByTestId('account-currency-select'), account.currency);
   await form.getByTestId('account-balance-input').fill(account.balance);
   await form.getByTestId('account-submit').click();
   await expect(page.getByRole('status')).toContainText(`Added ${account.name} to ${account.category}.`);

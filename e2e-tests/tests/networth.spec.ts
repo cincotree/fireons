@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { chooseCurrency } from './support/currency';
 import { createUserToken, signIn } from './support/session';
 import { addAccount, openBalanceSheet, openNetWorth } from './support/networth';
 
@@ -42,7 +43,7 @@ test.describe('Net worth page', () => {
     await expect(page.getByRole('tabpanel').getByText(name)).toBeVisible();
     await expect(page.getByText('Ending 1234 · $10,000.00 USD')).toBeVisible();
 
-    await page.getByTestId('display-currency-select').selectOption('USD');
+    await chooseCurrency(page.getByTestId('display-currency-select'), 'USD');
     await expect(page.getByTestId('bs-total-assets')).toHaveText('$10,000');
     await expect(page.getByTestId('bs-net-worth')).toContainText('$10,000');
 
@@ -57,7 +58,7 @@ test.describe('Net worth page', () => {
     const category = `CreditCard${stamp}`;
 
     await addAccount(page, { type: 'Liabilities', category, name: `Visa${stamp}`, currency: 'USD', balance: '5000' });
-    await page.getByTestId('display-currency-select').selectOption('USD');
+    await chooseCurrency(page.getByTestId('display-currency-select'), 'USD');
 
     await expect(page.getByTestId('bs-total-liabilities')).toHaveText('$5,000');
     await expect(page.getByTestId('bs-net-worth')).toContainText('−$5,000');
@@ -183,7 +184,7 @@ test.describe('Net worth page', () => {
   });
 
   test('with no accounts the overview offers to import statements or add accounts by hand', async ({ page }) => {
-    await expect(page.getByTestId('display-currency-select')).toHaveValue('INR');
+    await expect(page.getByTestId('display-currency-select')).toContainText('INR');
     await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
     const empty = page.getByTestId('networth-empty');
     await expect(empty.getByRole('heading', { name: 'Add your accounts to see your net worth' })).toBeVisible();
@@ -218,7 +219,7 @@ test.describe('Net worth page', () => {
     await expect(page.getByText('₹50,000', { exact: true })).toBeVisible();
     await expect(page.getByTestId('bs-total-assets')).toHaveText('₹1,33,000');
 
-    await page.getByTestId('display-currency-select').selectOption('USD');
+    await chooseCurrency(page.getByTestId('display-currency-select'), 'USD');
     await expect(page.getByText('$1,000', { exact: true })).toBeVisible();
     await expect(page.getByText(`$${Math.round(50000 / rate).toLocaleString('en-US')}`, { exact: true })).toBeVisible();
   });
@@ -229,7 +230,7 @@ test.describe('Net worth page', () => {
     await seedExchangeRate(request, 'USD', 'JPY', 100);
 
     await addAccount(page, { type: 'Assets', category: `Bank${stamp}`, name: `EUR${stamp}`, currency: 'EUR', balance: '100' });
-    await page.getByTestId('display-currency-select').selectOption('JPY');
+    await chooseCurrency(page.getByTestId('display-currency-select'), 'JPY');
 
     await expect(page.getByTestId('bs-total-assets')).toHaveText('¥20,000');
     await expect(page.getByText('rate unavailable', { exact: true })).not.toBeVisible();
@@ -239,7 +240,7 @@ test.describe('Net worth page', () => {
     const stamp = Date.now();
     await addAccount(page, { type: 'Assets', category: `Bank${stamp}`, name: `NoRate${stamp}`, currency: 'GBP', balance: '100' });
 
-    await page.getByTestId('display-currency-select').selectOption('CAD');
+    await chooseCurrency(page.getByTestId('display-currency-select'), 'CAD');
     await expect(page.getByText('rate unavailable', { exact: true })).toBeVisible();
 
     await page.getByRole('tab', { name: 'Overview' }).click();

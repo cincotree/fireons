@@ -2,13 +2,16 @@ export function localeFor(currency: string): string {
   return currency === "INR" ? "en-IN" : "en-US";
 }
 
+const DIRHAM_SIGN = "\u20C3";
+
 export function formatMoney(amount: number, currency: string, fractionDigits = 2): string {
-  return new Intl.NumberFormat(localeFor(currency), {
+  const formatted = new Intl.NumberFormat(localeFor(currency), {
     style: "currency",
     currency,
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
   }).format(amount);
+  return currency === "AED" ? formatted.replace("AED", DIRHAM_SIGN).replace(/\s+/, "\u00A0") : formatted;
 }
 
 export function formatDigits(amount: number, currency: string): string {
@@ -16,6 +19,7 @@ export function formatDigits(amount: number, currency: string): string {
 }
 
 export function currencySymbol(currency: string): string {
+  if (currency === "AED") return DIRHAM_SIGN;
   const parts = new Intl.NumberFormat(localeFor(currency), {
     style: "currency",
     currency,

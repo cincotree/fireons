@@ -43,7 +43,7 @@ export async function createUserToken(prefix = 'member', consented = true, ttlSe
   await client.connect();
   try {
     const result = await client.query(
-      `INSERT INTO users (id, email, username, primary_currency) VALUES (gen_random_uuid(), $1, $2, 'USD') RETURNING id`,
+      `INSERT INTO users (id, email, username, primary_currency) VALUES (gen_random_uuid(), $1, $2, 'INR') RETURNING id`,
       [email, username]
     );
     if (consented) {

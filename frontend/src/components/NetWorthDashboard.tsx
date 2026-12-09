@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { Modal, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/modal";
 import { authFetch, getBaseHttpUrl } from "@/utils/api";
-import { SUPPORTED_CURRENCIES } from "@/utils/currencies";
+import { useAuth } from "@/contexts/AuthContext";
+import { CurrencySelect } from "@/components/CurrencySelect";
 import { formatDigits, currencySymbol } from "@/utils/money";
 import { StatementImportFlow } from "@/components/StatementImportFlow";
 import { NetWorthOverview } from "@/components/networth/NetWorthOverview";
@@ -38,7 +39,8 @@ export function NetWorthDashboard() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [currency, setCurrency] = useState("INR");
+  const { user } = useAuth();
+  const [currency, setCurrency] = useState(user?.primary_currency ?? "INR");
   const [range, setRange] = useState<RangeKey>("1Y");
   const [history, setHistory] = useState<HistoryResponse | null>(null);
   const [yearHistory, setYearHistory] = useState<HistoryResponse | null>(null);
@@ -293,25 +295,13 @@ export function NetWorthDashboard() {
           <label className="sr-only" htmlFor="display-currency">
             Display currency
           </label>
-          <select
+          <CurrencySelect
             id="display-currency"
-            data-testid="display-currency-select"
-            className="h-10 appearance-none rounded-[2px] border border-fj-line bg-fj-surface pl-3 pr-9 text-[13.5px] font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-fj-accent"
-            style={{
-              backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%23111B33' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8' d='M6 8l4 4 4-4'/%3e%3c/svg%3e")`,
-              backgroundPosition: "right 0.55rem center",
-              backgroundRepeat: "no-repeat",
-              backgroundSize: "1.2em 1.2em",
-            }}
+            testId="display-currency-select"
             value={currency}
-            onChange={(e) => setCurrency(e.target.value)}
-          >
-            {SUPPORTED_CURRENCIES.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.symbol} {c.code}
-              </option>
-            ))}
-          </select>
+            onChange={setCurrency}
+            className="min-w-[104px]"
+          />
           <button
             type="button"
             onClick={() => setIsImportModalOpen(true)}
@@ -464,13 +454,7 @@ export function NetWorthDashboard() {
               <label htmlFor="edit-currency" className="mb-1 block text-sm font-medium">
                 Currency
               </label>
-              <select id="edit-currency" className={inputCls} value={editCurrency} onChange={(e) => setEditCurrency(e.target.value)}>
-                {SUPPORTED_CURRENCIES.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.symbol} {c.code}
-                  </option>
-                ))}
-              </select>
+              <CurrencySelect id="edit-currency" testId="edit-currency-select" value={editCurrency} onChange={setEditCurrency} className="w-full" />
             </div>
             <div>
               <label htmlFor="edit-balance" className="mb-1 block text-sm font-medium">

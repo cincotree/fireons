@@ -62,10 +62,10 @@ Checks: `terraform plan` is clean after apply, the budget alert test email arriv
 
 ## Background jobs
 
-Jobs run as on-demand Fargate tasks, so idle cost is the ECR storage only. The in-process APScheduler job stays disabled in production (`EXCHANGE_RATE_SYNC_ENABLED=false`) because a Lambda is frozen between requests.
+Jobs run as on-demand Fargate tasks, so idle cost is the ECR storage only. Exchange rates are not scheduled: the API fetches any missing rate on demand from Frankfurter (`backend/jobs/exchange_rate_lookup.py`).
 
 - Each task runs `python -m jobs.runner`. The runner records a row in `job_runs` (status, error, task ARN, timestamps), runs the job from `backend/jobs/registry.py`, and exits non-zero on failure.
-- EventBridge Scheduler: each entry in `scheduled_jobs` starts a task directly with `JOB_NAME`; the runner creates the `job_runs` row itself. The default entry runs `exchange_rate_sync` at 20:30 UTC.
+- EventBridge Scheduler: each entry in `scheduled_jobs` starts a task directly with `JOB_NAME`; the runner creates the `job_runs` row itself. There are no scheduled jobs by default.
 - Online triggers call `jobs.launcher.launch_job(name, payload)`, which inserts a `job_runs` row and calls `ecs:RunTask` with `JOB_RUN_ID`. Everything is found by convention from `APP_ENV`: cluster and task definition family are both `fireons-<env>-jobs`, the security group has the same name, and subnets are the default VPC subnets (looked up once per process). The caller needs `ecs:RunTask`, `iam:PassRole` for the task and execution roles, and `ec2:DescribeSubnets` and `ec2:DescribeSecurityGroups`. The API Lambda role has these permissions (`launch-jobs` policy).
 - Admins are a separate identity from app users: an `admins` table (username and bcrypt password hash only), its own login `POST /admin/login`, and a 15 minute token with `aud: admin` that user endpoints reject (and the reverse). Create one with `make create-admin USERNAME=<name>` (prompts for a password of at least 12 characters, or reads `ADMIN_PASSWORD`). In production run the same command with `DATABASE_URL` pointing at Neon, or insert a row with a bcrypt hash.
 - The admin UI is `/admin/login` then `/admin/jobs` (not linked from the app nav). The API is `POST /admin/jobs/runs` (body `{"job": "exchange_rate_sync", "payload": {}}`), `GET /admin/jobs/runs?status=&limit=` and `GET /admin/jobs` (registered job names).
@@ -74,7 +74,7 @@ Jobs run as on-demand Fargate tasks, so idle cost is the ECR storage only. The i
 - Resources: ECR repository (keeps 5 images), ECS cluster, task definition (arm64, 0.5 vCPU, 1 GB), egress only security group, log group. There is no service and no NAT gateway. Tasks use the default VPC public subnets with a public IP to reach Neon and AWS APIs.
 - The Release workflow builds the arm64 image on a GitHub arm64 runner and pushes it to ECR as `latest` and the commit hash whenever `backend/` changes (job "Release jobs image"), so the runner never drifts from the API. The task definition uses `latest`, so new tasks pick it up. `make deploy-jobs-image` is the manual fallback: it derives the repository from the current AWS account (`fireons-<env>-jobs`), or from `JOBS_ECR_REPOSITORY_URL` if set. Roll back by re-running the Release workflow for an older ref.
 - Add a job by registering it in `backend/jobs/registry.py`, and add a `scheduled_jobs` entry if it is periodic.
-- Today the only job is `exchange_rate_sync`. The registry scrapers and enrichment are run locally, see [docs/professionals-data.md](../docs/professionals-data.md).
+- Today the only job is `exchange_rate_sync`, an on-demand refresh of today's rates. The registry scrapers and enrichment are run locally, see [docs/professionals-data.md](../docs/professionals-data.md).
 
 ## Which version is deployed
 
