@@ -72,14 +72,18 @@ const OTHER_PAGES: LlmsPage[] = [
     description: 'A short quiz that routes to the right calculator for your situation.',
   },
   {
-    path: appRoutes.waitlist,
-    name: 'Join the Waitlist',
+    path: appRoutes.join,
+    name: 'Join Fireons',
     description: 'Sign up for the Fireons net worth tracking app.',
   },
 ];
 
+function absoluteUrl(path: string): string {
+  return /^https?:\/\//.test(path) ? path : `${SITE_URL}${path}`;
+}
+
 function formatSection(title: string, pages: LlmsPage[]): string {
-  const lines = pages.map((page) => `- [${page.name}](${SITE_URL}${page.path}): ${page.description}`);
+  const lines = pages.map((page) => `- [${page.name}](${absoluteUrl(page.path)}): ${page.description}`);
   return `## ${title}\n\n${lines.join('\n')}`;
 }
 

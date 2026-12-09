@@ -17,7 +17,7 @@ const CALCULATOR_PATHS = [
   appRoutes.lumpsumFireCalculator,
 ];
 
-const OTHER_PATHS = ['/about', '/features', '/for-professionals', '/privacy', appRoutes.waitlist, appRoutes.getStarted];
+const OTHER_PATHS = ['/about', '/features', '/for-professionals', '/privacy', '/terms', appRoutes.waitlist, appRoutes.getStarted];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = new Date();
