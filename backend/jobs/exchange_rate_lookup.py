@@ -17,8 +17,10 @@ from jobs.config import get_exchange_rate_settings
 logger = logging.getLogger(__name__)
 
 SOURCE_NAME = "frankfurter.dev"
+PEG_SOURCE = "usd-peg"
 BASE_CURRENCY = "USD"
-SUPPORTED_CURRENCIES = ("INR", "USD", "EUR", "GBP", "JPY", "CAD", "AUD")
+SUPPORTED_CURRENCIES = ("INR", "USD", "EUR", "GBP", "JPY", "CAD", "AUD", "AED")
+USD_PEGS = {"AED": Decimal("3.6725")}
 LOOKBACK_DAYS = 10
 RETRY_AFTER_FAILURE_SECONDS = 300
 
@@ -86,34 +88,41 @@ async def ensure_rates(session: AsyncSession, currencies: Iterable[str], days: I
     if not missing:
         return
 
-    needed_days = {day for days_missing in missing.values() for day in days_missing}
-    try:
-        series = await _fetch_series(
-            settings.exchange_rate_history_api_url,
-            set(missing),
-            min(needed_days) - timedelta(days=LOOKBACK_DAYS),
-            max(needed_days),
-        )
-    except Exception as error:
-        logger.warning("Exchange rate lookup failed: %s", type(error).__name__)
-        series = {}
+    fetched = {c: d for c, d in missing.items() if c not in USD_PEGS}
+    series: dict[str, dict[date, Decimal]] = {}
+    if fetched:
+        needed_days = {day for days_missing in fetched.values() for day in days_missing}
+        try:
+            series = await _fetch_series(
+                settings.exchange_rate_history_api_url,
+                set(fetched),
+                min(needed_days) - timedelta(days=LOOKBACK_DAYS),
+                max(needed_days),
+            )
+        except Exception as error:
+            logger.warning("Exchange rate lookup failed: %s", type(error).__name__)
 
     rows = []
     for currency, days_missing in missing.items():
+        peg = USD_PEGS.get(currency)
         known = sorted(series.get(currency, {}))
         for day in days_missing:
-            usable = [d for d in known if d <= day]
-            if not usable:
-                _failed_at[(day, currency)] = time.monotonic()
-                continue
+            if peg is not None:
+                rate = peg
+            else:
+                usable = [d for d in known if d <= day]
+                if not usable:
+                    _failed_at[(day, currency)] = time.monotonic()
+                    continue
+                rate = series[currency][usable[-1]]
             rows.append(
                 {
                     "id": str(uuid4()),
                     "date": day,
                     "from_currency": BASE_CURRENCY,
                     "to_currency": currency,
-                    "rate": series[currency][usable[-1]],
-                    "source": SOURCE_NAME,
+                    "rate": rate,
+                    "source": PEG_SOURCE if peg is not None else SOURCE_NAME,
                 }
             )
     if rows:

@@ -73,3 +73,34 @@ async def test_api_failure_is_swallowed_and_not_retried_immediately(real_lookup,
 
     assert await _rates(session) == {}
     assert len(calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_pegged_currency_uses_fixed_rate_without_fetching(real_lookup, monkeypatch, session):
+    day = date(2024, 3, 2)
+
+    async def boom(*args):
+        raise AssertionError("should not fetch")
+
+    monkeypatch.setattr(real_lookup, "_fetch_series", boom)
+    await real_lookup.ensure_rates(session, {"AED"}, {day})
+
+    assert (await _rates(session))[(day, "AED")] == Decimal("3.6725")
+
+
+@pytest.mark.asyncio
+async def test_pegged_currency_is_not_requested_from_the_api(real_lookup, monkeypatch, session):
+    day = date(2024, 3, 1)
+    requested = []
+
+    async def fake_fetch(base_url, currencies, start, end):
+        requested.append(currencies)
+        return {"EUR": {day: Decimal("0.92")}}
+
+    monkeypatch.setattr(real_lookup, "_fetch_series", fake_fetch)
+    await real_lookup.ensure_rates(session, {"AED", "EUR"}, {day})
+
+    assert requested == [{"EUR"}]
+    stored = await _rates(session)
+    assert stored[(day, "AED")] == Decimal("3.6725")
+    assert stored[(day, "EUR")] == Decimal("0.92")
