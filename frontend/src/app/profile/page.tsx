@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { SIGNED_IN_HOME } from "@/hooks/useRedirectIfSignedIn";
-import { SUPPORTED_CURRENCIES } from "@/utils/currencies";
+import { CurrencySelect } from "@/components/CurrencySelect";
 import { authFetch, getBaseHttpUrl } from "@/utils/api";
 import { ConsentStatus, fetchConsent, withdrawConsent } from "@/utils/consent";
 
@@ -174,19 +174,13 @@ function Profile() {
           <label htmlFor="primary-currency" className="block text-sm font-medium text-slate-700">
             Base currency
           </label>
-          <select
+          <CurrencySelect
             id="primary-currency"
-            data-testid="primary-currency-select"
+            testId="primary-currency-select"
             value={user?.primary_currency ?? "USD"}
-            onChange={(event) => changeCurrency(event.target.value)}
-            className={`mt-1 w-full sm:w-64 ${inputCls}`}
-          >
-            {SUPPORTED_CURRENCIES.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.label}
-              </option>
-            ))}
-          </select>
+            onChange={changeCurrency}
+            className="mt-1 w-full sm:w-64"
+          />
           <NoticeLine notice={currencyNotice} />
         </Section>
 

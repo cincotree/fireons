@@ -32,9 +32,9 @@ const NRI_FILTER_OPTIONS = [
   { value: "low", label: "NRI: any signal" },
 ];
 const FOCUS_RING =
-  "focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E6B57] focus-visible:ring-offset-2 focus-visible:ring-offset-[#E8F0ED]";
+  "focus:outline-none focus-visible:ring-2 focus-visible:ring-fj-accent-deep focus-visible:ring-offset-2 focus-visible:ring-offset-fj-bg";
 const CONTROL =
-  "rounded-xl border border-[#D3DFDA] bg-white shadow-[0_1px_2px_rgba(18,33,29,0.06),0_10px_24px_-14px_rgba(18,33,29,0.28)]";
+  "rounded-xl border border-fj-line bg-white shadow-[0_1px_2px_rgba(18,33,29,0.06),0_10px_24px_-14px_rgba(18,33,29,0.28)]";
 
 async function fetchJson<T>(path: string, failureMessage: string): Promise<T> {
   const baseUrl = await getBaseHttpUrl();
@@ -61,7 +61,7 @@ function FilterSelect({ label, allLabel, value, options, onChange }: FilterSelec
         aria-label={label}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className={`h-[52px] w-full appearance-none pl-4 pr-11 text-[15px] text-[#2A3A35] ${CONTROL} ${FOCUS_RING}`}
+        className={`h-[52px] w-full appearance-none pl-4 pr-11 text-[15px] text-fj-ink ${CONTROL} ${FOCUS_RING}`}
       >
         <option value="">{allLabel}</option>
         {options.map((option) => (
@@ -71,7 +71,7 @@ function FilterSelect({ label, allLabel, value, options, onChange }: FilterSelec
         ))}
       </select>
       <ChevronDown
-        className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#66766F]"
+        className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-fj-muted"
         aria-hidden="true"
       />
     </div>
@@ -82,13 +82,13 @@ function SkeletonRows() {
   return (
     <>
       {Array.from({ length: 6 }).map((_, index) => (
-        <TableRow key={index} className="block border-[#E6ECE9] md:table-row">
+        <TableRow key={index} className="block border-fj-line md:table-row">
           <TableCell className="block px-5 py-4 md:table-cell" colSpan={6}>
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 animate-pulse rounded-xl bg-[#E8F0ED] motion-reduce:animate-none" />
+              <div className="h-10 w-10 animate-pulse rounded-xl bg-fj-wash motion-reduce:animate-none" />
               <div className="space-y-2">
-                <div className="h-3.5 w-56 animate-pulse rounded bg-[#E8F0ED] motion-reduce:animate-none" />
-                <div className="h-3 w-32 animate-pulse rounded bg-[#EFF4F2] motion-reduce:animate-none" />
+                <div className="h-3.5 w-56 animate-pulse rounded bg-fj-wash motion-reduce:animate-none" />
+                <div className="h-3 w-32 animate-pulse rounded bg-fj-wash motion-reduce:animate-none" />
               </div>
             </div>
           </TableCell>
@@ -204,15 +204,15 @@ export function ProfessionalDirectory() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F8F7] text-[#2A3A35]">
-      <section className="border-b border-[#D3DFDA] bg-[#E8F0ED]">
-        <div className="mx-auto max-w-7xl px-4 pb-8 pt-10 sm:px-6">
-          <h1 className="text-3xl font-bold tracking-tight text-[#12211D] sm:text-4xl">Find a registered financial professional</h1>
+    <div className="min-h-screen bg-fj-bg text-fj-ink">
+      <section>
+        <div className="mx-auto max-w-[1280px] px-4 pt-6 sm:px-7">
+          <h1 className="text-[30px] font-bold leading-tight tracking-[-0.035em] text-fj-ink">Find a registered financial professional</h1>
 
           <div className="mt-6 flex items-stretch gap-3">
             <div className="relative flex-1">
               <Search
-                className="pointer-events-none absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#66766F]"
+                className="pointer-events-none absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-fj-muted"
                 aria-hidden="true"
               />
               <input
@@ -221,14 +221,14 @@ export function ProfessionalDirectory() {
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
                 placeholder="Search by name, registration number, city, state, or source..."
-                className={`h-14 w-full pl-14 pr-12 text-base text-[#12211D] placeholder:text-[#7D8C86] text-ellipsis ${CONTROL} ${FOCUS_RING} [&::-webkit-search-cancel-button]:hidden`}
+                className={`h-14 w-full pl-14 pr-12 text-base text-fj-ink placeholder:text-fj-muted text-ellipsis ${CONTROL} ${FOCUS_RING} [&::-webkit-search-cancel-button]:hidden`}
               />
               {searchInput && (
                 <button
                   type="button"
                   aria-label="Clear search"
                   onClick={() => setSearchInput("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#66766F] hover:bg-[#F0F4F2] hover:text-[#12211D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E6B57]"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-fj-muted hover:bg-fj-wash hover:text-fj-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-fj-accent-deep"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -239,12 +239,12 @@ export function ProfessionalDirectory() {
               onClick={() => setFiltersOpen((open) => !open)}
               aria-expanded={filtersOpen}
               aria-controls="directory-filters"
-              className={`inline-flex h-14 items-center gap-2 px-4 text-[15px] font-medium text-[#12211D] hover:bg-[#F6F8F7] sm:px-5 ${CONTROL} ${FOCUS_RING} ${
-                filtersOpen || activeFilterCount > 0 ? "border-[#0E6B57]" : ""
+              className={`inline-flex h-14 items-center gap-2 px-4 text-[15px] font-medium text-fj-ink hover:bg-fj-bg sm:px-5 ${CONTROL} ${FOCUS_RING} ${
+                filtersOpen || activeFilterCount > 0 ? "border-fj-accent-deep" : ""
               }`}
             >
               <SlidersHorizontal
-                className={`h-5 w-5 ${activeFilterCount > 0 ? "text-[#0E6B57]" : "text-[#66766F]"}`}
+                className={`h-5 w-5 ${activeFilterCount > 0 ? "text-fj-accent-deep" : "text-fj-muted"}`}
                 aria-hidden="true"
               />
               <span className="sr-only sm:not-sr-only">
@@ -303,7 +303,7 @@ export function ProfessionalDirectory() {
                       setPage(1);
                     }}
                     aria-label={`Remove ${filter.label} ${filter.kind} filter`}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#BFDDD3] bg-white py-1 pl-3 pr-2 text-sm font-medium text-[#0E6B57] hover:bg-[#F6FBF9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E6B57]"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-fj-line bg-white py-1 pl-3 pr-2 text-sm font-medium text-fj-accent-deep hover:bg-fj-bg focus:outline-none focus-visible:ring-2 focus-visible:ring-fj-accent-deep"
                   >
                     {filter.label}
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -315,7 +315,7 @@ export function ProfessionalDirectory() {
         </div>
       </section>
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-[1280px] px-4 pb-24 pt-6 sm:px-7">
         {error && (
           <div
             role="alert"
@@ -332,18 +332,18 @@ export function ProfessionalDirectory() {
           </div>
         )}
 
-        <p className="mb-3 min-h-5 text-sm text-[#66766F]" aria-live="polite">
+        <p className="mb-3 min-h-5 text-sm text-fj-muted" aria-live="polite">
           {total > 0 ? `Showing ${firstShown}–${lastShown} of ${total.toLocaleString()}` : ""}
         </p>
 
-        <div className="overflow-hidden rounded-2xl border border-[#DCE5E1] bg-white shadow-[0_1px_2px_rgba(18,33,29,0.04)]">
+        <div className="overflow-hidden rounded-2xl border border-fj-line bg-white shadow-[0_1px_2px_rgba(18,33,29,0.04)]">
           <Table className="block md:table md:table-auto">
-            <TableHeader className="hidden border-b border-[#DCE5E1] bg-[#FAFCFB] md:table-header-group">
+            <TableHeader className="hidden border-b border-fj-line bg-fj-bg md:table-header-group">
               <TableRow className="hover:bg-transparent">
-                <TableHead className="h-11 px-5 text-xs font-semibold text-[#66766F]">Name</TableHead>
-                <TableHead className="h-11 px-4 text-xs font-semibold text-[#66766F]">Location</TableHead>
-                <TableHead className="h-11 px-4 text-xs font-semibold text-[#66766F]">Contact</TableHead>
-                <TableHead className="h-11 px-4 text-xs font-semibold text-[#66766F]">NRI</TableHead>
+                <TableHead className="h-11 px-5 text-xs font-semibold text-fj-muted">Name</TableHead>
+                <TableHead className="h-11 px-4 text-xs font-semibold text-fj-muted">Location</TableHead>
+                <TableHead className="h-11 px-4 text-xs font-semibold text-fj-muted">Contact</TableHead>
+                <TableHead className="h-11 px-4 text-xs font-semibold text-fj-muted">NRI</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className={`block md:table-row-group transition-opacity ${loading && data ? "opacity-60" : ""}`}>
@@ -355,7 +355,7 @@ export function ProfessionalDirectory() {
                     if ((event.target as HTMLElement).closest("a, button")) return;
                     setSelected(registration);
                   }}
-                  className="group/row block cursor-pointer border-[#E6ECE9] px-5 py-4 transition-colors hover:bg-[#EDF5F2] md:table-row md:px-0 md:py-0"
+                  className="group/row block cursor-pointer border-fj-line px-5 py-4 transition-colors hover:bg-fj-wash md:table-row md:px-0 md:py-0"
                 >
                   <TableCell className="block p-0 md:table-cell md:px-5 md:py-4">
                     {registration.listing_only ? (
@@ -366,13 +366,13 @@ export function ProfessionalDirectory() {
                             href={registration.source_url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded text-[15px] font-semibold text-[#0E6B57] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E6B57]"
+                            className="inline-flex items-center gap-1.5 rounded text-[15px] font-semibold text-fj-accent-deep hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-fj-accent-deep"
                           >
                             View on Google Maps
                             <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                           </a>
-                          <p className="flex flex-wrap items-center gap-x-2 text-xs text-[#66766F]">
-                            <span className="rounded-full border border-[#E2D3B3] bg-[#FBF5E6] px-2 py-0.5 font-semibold text-[#7A5A12]">
+                          <p className="flex flex-wrap items-center gap-x-2 text-xs text-fj-muted">
+                            <span className="rounded-full border border-fj-amber/40 bg-fj-amber/10 px-2 py-0.5 font-semibold text-[#7A5A12]">
                               Unverified
                             </span>
                             <span>No further details found</span>
@@ -387,18 +387,18 @@ export function ProfessionalDirectory() {
                             type="button"
                             onClick={() => setSelected(registration)}
                             aria-label={`View details for ${registration.name}`}
-                            className="group inline-flex max-w-full items-center gap-1 rounded text-left text-[15px] font-semibold text-[#12211D] hover:text-[#0E6B57] group-hover/row:text-[#0E6B57] group-hover/row:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E6B57]"
+                            className="group inline-flex max-w-full items-center gap-1 rounded text-left text-[15px] font-semibold text-fj-ink hover:text-fj-accent-deep group-hover/row:text-fj-accent-deep group-hover/row:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-fj-accent-deep"
                           >
                             <span className="break-words">{registration.name}</span>
                             <ChevronRight
-                              className="h-4 w-4 shrink-0 text-[#8AA79D] transition-transform group-hover/row:translate-x-0.5 group-hover/row:text-[#0E6B57]"
+                              className="h-4 w-4 shrink-0 text-fj-mist transition-transform group-hover/row:translate-x-0.5 group-hover/row:text-fj-accent-deep"
                               aria-hidden="true"
                             />
                           </button>
-                          <p className="flex flex-wrap items-center gap-x-2 text-xs text-[#66766F]">
+                          <p className="flex flex-wrap items-center gap-x-2 text-xs text-fj-muted">
                             <span>{registration.firm_name ?? (registration.kind === "firm" ? "Firm" : "Individual")}</span>
                             {registration.verification === "unverified" && (
-                              <span className="rounded-full border border-[#E2D3B3] bg-[#FBF5E6] px-2 py-0.5 font-semibold text-[#7A5A12]">
+                              <span className="rounded-full border border-fj-amber/40 bg-fj-amber/10 px-2 py-0.5 font-semibold text-[#7A5A12]">
                                 Unverified
                               </span>
                             )}
@@ -410,11 +410,11 @@ export function ProfessionalDirectory() {
                   <TableCell className="block p-0 pt-2 md:table-cell md:px-4 md:py-4">
                     {registration.city || registration.state ? (
                       <span className="inline-flex items-start gap-1.5 text-sm">
-                        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#66766F]" aria-hidden="true" />
+                        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-fj-muted" aria-hidden="true" />
                         {[registration.city, registration.state].filter(Boolean).join(", ")}
                       </span>
                     ) : (
-                      <span className="text-sm text-[#7D8C86]">—</span>
+                      <span className="text-sm text-fj-muted">—</span>
                     )}
                   </TableCell>
                   <TableCell className="block p-0 pt-2 md:table-cell md:px-4 md:py-4">
@@ -422,7 +422,7 @@ export function ProfessionalDirectory() {
                       {registration.email && (
                         <a
                           href={`mailto:${registration.email}`}
-                          className="inline-flex max-w-[240px] items-center gap-1.5 rounded text-[#0E6B57] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E6B57]"
+                          className="inline-flex max-w-[240px] items-center gap-1.5 rounded text-fj-accent-deep hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-fj-accent-deep"
                         >
                           <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
                           <span className="truncate">{registration.email}</span>
@@ -431,9 +431,9 @@ export function ProfessionalDirectory() {
                       {registration.phone && (
                         <a
                           href={`tel:${registration.phone.replace(/[^\d+]/g, "")}`}
-                          className="inline-flex items-center gap-1.5 rounded tabular-nums text-[#2A3A35] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E6B57]"
+                          className="inline-flex items-center gap-1.5 rounded tabular-nums text-fj-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-fj-accent-deep"
                         >
-                          <Phone className="h-4 w-4 shrink-0 text-[#66766F]" aria-hidden="true" />
+                          <Phone className="h-4 w-4 shrink-0 text-fj-muted" aria-hidden="true" />
                           {registration.phone}
                         </a>
                       )}
@@ -442,14 +442,14 @@ export function ProfessionalDirectory() {
                           href={registration.website}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex max-w-[240px] items-center gap-1.5 rounded text-[#0E6B57] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E6B57]"
+                          className="inline-flex max-w-[240px] items-center gap-1.5 rounded text-fj-accent-deep hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-fj-accent-deep"
                         >
                           <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
                           <span className="truncate">{registration.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</span>
                         </a>
                       )}
                       {!registration.email && !registration.phone && !registration.website && (
-                        <span className="text-[#7D8C86]">—</span>
+                        <span className="text-fj-muted">—</span>
                       )}
                     </div>
                   </TableCell>
@@ -461,7 +461,7 @@ export function ProfessionalDirectory() {
                         onClick={() => setSelected(registration)}
                       />
                     ) : (
-                      <span className="text-sm text-[#7D8C86]">—</span>
+                      <span className="text-sm text-fj-muted">—</span>
                     )}
                   </TableCell>
                 </TableRow>
@@ -471,17 +471,17 @@ export function ProfessionalDirectory() {
 
           {!loading && !error && data && data.items.length === 0 && (
             <div className="flex flex-col items-center px-6 py-16 text-center">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E8F0ED] text-[#0E6B57]">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-fj-wash text-fj-accent-deep">
                 <SearchX className="h-6 w-6" aria-hidden="true" />
               </span>
-              <p className="mt-4 text-base font-semibold text-[#12211D]">No professionals match your filters.</p>
-              <p className="mt-1 max-w-sm text-sm text-[#66766F]">
+              <p className="mt-4 text-base font-semibold text-fj-ink">No professionals match your filters.</p>
+              <p className="mt-1 max-w-sm text-sm text-fj-muted">
                 Check the spelling, try fewer words, or remove a filter.
               </p>
               <button
                 type="button"
                 onClick={clearEverything}
-                className="mt-5 rounded-xl bg-[#0E6B57] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0B5846] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E6B57] focus-visible:ring-offset-2"
+                className="mt-5 rounded-xl bg-fj-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-fj-accent-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-fj-accent-deep focus-visible:ring-offset-2"
               >
                 Clear search and filters
               </button>
@@ -490,13 +490,13 @@ export function ProfessionalDirectory() {
         </div>
 
         <nav className="mt-5 flex items-center justify-between" aria-label="Pagination">
-          <span className="text-sm text-[#66766F]">{total > 0 ? `Page ${page} of ${pageCount}` : ""}</span>
+          <span className="text-sm text-fj-muted">{total > 0 ? `Page ${page} of ${pageCount}` : ""}</span>
           <div className="flex gap-2">
             <button
               type="button"
               disabled={page <= 1 || loading}
               onClick={() => setPage(page - 1)}
-              className="inline-flex h-10 items-center gap-1 rounded-xl border border-[#D3DFDA] bg-white pl-3 pr-4 text-sm font-medium text-[#12211D] hover:bg-[#F6F8F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E6B57] disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex h-10 items-center gap-1 rounded-xl border border-fj-line bg-white pl-3 pr-4 text-sm font-medium text-fj-ink hover:bg-fj-bg focus:outline-none focus-visible:ring-2 focus-visible:ring-fj-accent-deep disabled:cursor-not-allowed disabled:opacity-45"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               Previous
@@ -505,7 +505,7 @@ export function ProfessionalDirectory() {
               type="button"
               disabled={!hasNextPage || loading}
               onClick={() => setPage(page + 1)}
-              className="inline-flex h-10 items-center gap-1 rounded-xl border border-[#D3DFDA] bg-white pl-4 pr-3 text-sm font-medium text-[#12211D] hover:bg-[#F6F8F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E6B57] disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex h-10 items-center gap-1 rounded-xl border border-fj-line bg-white pl-4 pr-3 text-sm font-medium text-fj-ink hover:bg-fj-bg focus:outline-none focus-visible:ring-2 focus-visible:ring-fj-accent-deep disabled:cursor-not-allowed disabled:opacity-45"
             >
               Next
               <ChevronRight className="h-4 w-4" aria-hidden="true" />

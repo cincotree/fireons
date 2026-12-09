@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Pencil, Plus } from "lucide-react";
-import { SUPPORTED_CURRENCIES } from "@/utils/currencies";
+import { CurrencySelect } from "@/components/CurrencySelect";
 import { currencySymbol, formatDigits, formatMoney } from "@/utils/money";
 import { changeLabel } from "./NetWorthOverview";
 import { accountLabel, displayValue, type Account, type Group, type GroupType, type Snapshot, type Totals } from "./model";
@@ -479,19 +479,7 @@ function AddAccountForm({ groups, initialType, initialCategory, displayCurrency,
           <label htmlFor="add-currency" className={labelCls}>
             Currency
           </label>
-          <select
-            id="add-currency"
-            data-testid="account-currency-select"
-            value={currency}
-            onChange={(e) => setCurrency(e.target.value)}
-            className={`${inputCls} border-fj-line`}
-          >
-            {SUPPORTED_CURRENCIES.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.symbol} {c.code}
-              </option>
-            ))}
-          </select>
+          <CurrencySelect id="add-currency" testId="account-currency-select" value={currency} onChange={setCurrency} className="w-full" />
         </div>
         <div className={`${field} col-span-1 md:col-span-2`}>
           <label htmlFor="add-balance" className={labelCls}>

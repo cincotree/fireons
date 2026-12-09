@@ -13,7 +13,7 @@ export const SUPPORTED_CURRENCIES: CurrencyOption[] = [
   { code: "JPY", label: "JPY - Japanese Yen", symbol: "¥", color: "#eab308" },
   { code: "CAD", label: "CAD - Canadian Dollar", symbol: "$", color: "#06b6d4" },
   { code: "AUD", label: "AUD - Australian Dollar", symbol: "$", color: "#ec4899" },
-  { code: "AED", label: "AED - UAE Dirham", symbol: "AED", color: "#14b8a6" },
+  { code: "AED", label: "AED - UAE Dirham", symbol: "\u20C3", color: "#14b8a6" },
 ];
 
 export function getCurrencySymbol(currencyCode: string): string {
