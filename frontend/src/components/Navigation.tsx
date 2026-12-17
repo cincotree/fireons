@@ -59,11 +59,11 @@ export default function Navigation() {
             )}
             {isAuthenticated && (
               <div className="hidden items-center gap-4 md:flex">
-                <Link href="/professionals" className={linkClass("/professionals")}>
-                  Find professionals
-                </Link>
                 <Link href="/networth" className={linkClass("/networth")}>
                   Net Worth
+                </Link>
+                <Link href="/professionals" className={linkClass("/professionals")}>
+                  Find professionals
                 </Link>
               </div>
             )}
@@ -103,11 +103,11 @@ export default function Navigation() {
         {isAuthenticated && user && menuOpen && (
           <div id="mobile-menu" className="border-t border-slate-200/80 pb-3 pt-2 md:hidden">
             <div className="flex flex-col gap-1">
-              <Link href="/professionals" className={linkClass("/professionals")}>
-                Find professionals
-              </Link>
               <Link href="/networth" className={linkClass("/networth")}>
                 Net Worth
+              </Link>
+              <Link href="/professionals" className={linkClass("/professionals")}>
+                Find professionals
               </Link>
             </div>
             <div className="mt-2 flex items-center justify-between gap-3 border-t border-slate-200/80 px-4 pt-3">
