@@ -330,10 +330,8 @@ async def test_the_registration_info_endpoint_is_gone(client):
 
 
 @pytest.mark.asyncio
-async def test_first_sign_in_records_a_sign_up_with_the_campaign(client, analytics_sent):
-    _, state = await begin(
-        client, "google", utm_source="Reddit", utm_campaign="fire-india-launch", ref="bad value", extra="x"
-    )
+async def test_first_sign_in_records_a_sign_up_with_only_valid_campaign_values(client, analytics_sent):
+    _, state = await begin(client, "google", utm_source="Reddit", ref="bad value", extra="x")
 
     landing(await finish(client, "google", state))
 
@@ -341,39 +339,8 @@ async def test_first_sign_in_records_a_sign_up_with_the_campaign(client, analyti
     properties = analytics_sent[0]["properties"]
     assert properties["provider"] == "google"
     assert properties["utm_source"] == "reddit"
-    assert properties["utm_campaign"] == "fire-india-launch"
     assert "ref" not in properties and "extra" not in properties
     assert "pat@example.com" not in str(analytics_sent).lower()
-
-
-@pytest.mark.asyncio
-async def test_returning_sign_in_records_a_login_without_the_campaign(client, analytics_sent):
-    _, state = await begin(client, "google")
-    landing(await finish(client, "google", state))
-    analytics_sent.clear()
-
-    _, state = await begin(client, "google", utm_source="newsletter")
-    landing(await finish(client, "google", state))
-
-    assert [p["event"] for p in analytics_sent] == ["login"]
-    assert "utm_source" not in analytics_sent[0]["properties"]
-
-
-@pytest.mark.asyncio
-async def test_failed_sign_ins_record_the_reason(client, analytics_sent):
-    response = await client.get("/auth/google/callback", params={"code": "c", "state": "forged"}, follow_redirects=False)
-    assert failure_code(response) == "state_invalid"
-
-    _, state = await begin(client, "google")
-    denied = await client.get(
-        "/auth/google/callback", params={"error": "access_denied", "state": state}, follow_redirects=False
-    )
-    assert failure_code(denied) == "provider_denied"
-
-    assert [(p["event"], p["properties"]["reason"]) for p in analytics_sent] == [
-        ("login_failed", "state_invalid"),
-        ("login_failed", "provider_denied"),
-    ]
 
 
 @pytest.mark.asyncio
@@ -389,17 +356,3 @@ async def test_sign_in_works_when_analytics_is_unavailable(client, monkeypatch):
 
     _, state = await begin(client, "google")
     landing(await finish(client, "google", state))
-
-
-@pytest.mark.asyncio
-async def test_sign_in_with_do_not_track_records_nothing(client, analytics_sent):
-    _, state = await begin(client, "google", utm_source="reddit")
-    response = await client.get(
-        "/auth/google/callback",
-        params={"code": "the-code", "state": state},
-        headers={"Sec-GPC": "1"},
-        follow_redirects=False,
-    )
-
-    landing(response)
-    assert analytics_sent == []

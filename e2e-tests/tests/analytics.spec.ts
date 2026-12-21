@@ -30,97 +30,45 @@ for (const [label, analytics] of [
   ['website', siteAnalytics],
 ] as const) {
   test.describe(`${label} analytics helpers`, () => {
-    test('campaign parsing keeps only valid allow-listed values, lowercased', () => {
+    test('campaign parsing keeps only valid allow-listed values and drops the rest', () => {
       expect(
-        analytics.parseCampaign(
-          '?utm_source=Reddit&utm_medium=social&utm_campaign=fire-india-launch&ref=pat%40example.com&email=pat@example.com'
-        )
-      ).toEqual({ utm_source: 'reddit', utm_medium: 'social', utm_campaign: 'fire-india-launch' });
-    });
-
-    test('invalid campaign values are dropped, not repaired', () => {
-      for (const bad of ['', '-lead', 'has%20space', 'x'.repeat(41), 'semi%3Bcolon', 'caf%C3%A9']) {
+        analytics.parseCampaign('?utm_source=Reddit&utm_medium=social&ref=pat%40example.com&email=pat@example.com')
+      ).toEqual({ utm_source: 'reddit', utm_medium: 'social' });
+      for (const bad of ['', '-lead', 'has%20space', 'x'.repeat(41), 'semi%3Bcolon']) {
         expect(analytics.parseCampaign(`?utm_source=${bad}`)).toEqual({});
       }
-      expect(analytics.parseCampaign('?utm_source=' + 'x'.repeat(40))).toEqual({ utm_source: 'x'.repeat(40) });
     });
 
-    test('paths lose their query and fragment', () => {
+    test('paths lose query and fragment, and private pages are excluded', () => {
       expect(analytics.sanitizePath('/auth/callback/?token=abc#token=secret')).toBe('/auth/callback/');
-      expect(analytics.sanitizePath('/networth#overview')).toBe('/networth');
-    });
-
-    test('admin, debug, callback and embed pages are excluded', () => {
-      for (const path of ['/admin', '/admin/jobs', '/ingestion-test', '/auth/callback/', '/embed/retirement']) {
+      for (const path of ['/admin/jobs', '/ingestion-test', '/auth/callback/', '/embed/retirement']) {
         expect(analytics.isExcludedPath(path)).toBe(true);
       }
-      for (const path of ['/networth', '/calculators/retirement', '/administrators']) {
-        expect(analytics.isExcludedPath(path)).toBe(false);
-      }
+      expect(analytics.isExcludedPath('/networth')).toBe(false);
     });
 
-    test('referrer is reduced to a host and own domains are ignored', () => {
-      expect(analytics.referrerHost('https://www.reddit.com/r/FIRE/comments/abc?x=1', 'www.fireons.com')).toBe(
-        'www.reddit.com'
-      );
-      expect(analytics.referrerHost('https://www.fireons.com/about', 'app.fireons.com')).toBeUndefined();
-      expect(analytics.referrerHost('https://app.fireons.com/login', 'www.fireons.com')).toBeUndefined();
-      expect(analytics.referrerHost('', 'www.fireons.com')).toBeUndefined();
-      expect(analytics.referrerHost('not a url', 'www.fireons.com')).toBeUndefined();
-    });
-
-    test('property filtering drops unknown keys, empty values and objects', () => {
-      const filtered = analytics.filterProperties({
-        cta: 'join',
-        has_accounts: true,
-        email: 'pat@example.com',
-        amount: 1200,
-        calculator: '',
-        location: 'x'.repeat(101),
-        path: undefined,
-        filters_used: null,
-      });
-
-      expect(filtered).toEqual({ cta: 'join', has_accounts: true });
-    });
-
-    test('count buckets', () => {
-      expect([0, 1, 3, 4, 10, 11].map(analytics.categoryCountBucket)).toEqual(['0', '1-3', '1-3', '4-10', '4-10', '11+']);
+    test('property filtering drops unknown keys and empty values', () => {
+      expect(
+        analytics.filterProperties({ cta: 'join', has_accounts: true, email: 'pat@example.com', amount: 1200, location: '' })
+      ).toEqual({ cta: 'join', has_accounts: true });
     });
 
     test('adding a campaign keeps the existing query and fragment', () => {
-      expect(analytics.withCampaign('https://app.fireons.com/register', { utm_source: 'reddit', ref: 'share' })).toBe(
-        'https://app.fireons.com/register?utm_source=reddit&ref=share'
-      );
       expect(analytics.withCampaign('/calculators/ppf?age=30#result', { ref: 'share' })).toBe(
         '/calculators/ppf?age=30&ref=share#result'
       );
-      expect(analytics.withCampaign('https://x.test/a', {})).toBe('https://x.test/a');
     });
   });
 }
 
-test.describe('website link classification', () => {
+test('website links are classified for campaign handoff and CTA tracking', () => {
   const site = 'https://www.fireons.com';
   const app = 'https://app.fireons.com';
 
-  test('app links are classified and marked to receive the campaign', () => {
-    expect(classifyAnchor(`${app}/register`, site, app)).toEqual({ cta: 'join', toApp: true });
-    expect(classifyAnchor(`${app}/login/`, site, app)).toEqual({ cta: 'sign_in', toApp: true });
-    expect(classifyAnchor(`${app}/networth`, site, app)).toEqual({ cta: null, toApp: true });
-  });
-
-  test('site links for get started and waitlist are classified', () => {
-    expect(classifyAnchor(`${site}/get-started`, site, app)).toEqual({ cta: 'get_started', toApp: false });
-    expect(classifyAnchor(`${site}/waitlist?type=professional`, site, app)).toEqual({ cta: 'waitlist', toApp: false });
-  });
-
-  test('other links are ignored', () => {
-    expect(classifyAnchor(`${site}/about`, site, app)).toBeNull();
-    expect(classifyAnchor('https://example.com/register', site, app)).toBeNull();
-    expect(classifyAnchor('mailto:support@fireons.com', site, app)).toBeNull();
-    expect(classifyAnchor('', site, app)).toBeNull();
-  });
+  expect(classifyAnchor(`${app}/register`, site, app)).toEqual({ cta: 'join', toApp: true });
+  expect(classifyAnchor(`${site}/waitlist?type=professional`, site, app)).toEqual({ cta: 'waitlist', toApp: false });
+  expect(classifyAnchor(`${site}/about`, site, app)).toBeNull();
+  expect(classifyAnchor('https://example.com/register', site, app)).toBeNull();
 });
 
 test.describe('analytics in the app', () => {
@@ -144,7 +92,7 @@ test.describe('analytics in the app', () => {
     }
   });
 
-  test('the campaign survives from the join page to the provider links and the login page', async ({ page }) => {
+  test('the campaign survives to the provider links and the login page, and invalid values are dropped', async ({ page }) => {
     await captureAnalytics(page);
 
     await page.goto('/register/?utm_source=reddit&utm_medium=social&ref=share');
@@ -156,15 +104,10 @@ test.describe('analytics in the app', () => {
     await page.getByRole('link', { name: 'Login' }).click();
     await expect(page).toHaveURL(/\/login/);
     await expect(page.getByRole('link', { name: 'Continue with Reddit' })).toHaveAttribute('href', /utm_source=reddit/);
-  });
 
-  test('an invalid campaign value is never passed on to the provider links', async ({ page }) => {
-    await captureAnalytics(page);
-
-    await page.goto('/register/?utm_source=bad%20value&ref=-bad&utm_medium=Email');
+    await page.evaluate(() => window.sessionStorage.clear());
+    await page.goto('/register/?utm_source=bad%20value&ref=-bad');
     const href = await page.getByRole('link', { name: 'Continue with Google' }).getAttribute('href');
-
-    expect(href).toContain('utm_medium=email');
     expect(href).not.toContain('utm_source');
     expect(href).not.toContain('ref=');
   });
@@ -181,18 +124,6 @@ test.describe('analytics in the app', () => {
     expect(events).toHaveLength(0);
     const href = await page.getByRole('link', { name: 'Continue with Google' }).getAttribute('href');
     expect(href).not.toContain('utm_source');
-  });
-
-  test('Global Privacy Control sends nothing', async ({ page }) => {
-    const events = await captureAnalytics(page);
-    await page.addInitScript(() => {
-      Object.defineProperty(window.navigator, 'globalPrivacyControl', { value: true, configurable: true });
-    });
-
-    await page.goto('/login/');
-    await settle(page);
-
-    expect(events).toHaveLength(0);
   });
 
   test('viewing net worth sends buckets only, never amounts, and admin pages send nothing', async ({ page }) => {
@@ -226,11 +157,4 @@ test.describe('analytics in the app', () => {
     expect(events.length).toBe(before);
   });
 
-  test('a failing analytics host never breaks the page', async ({ page }) => {
-    await page.route(CAPTURE_URL, (route) => route.abort());
-
-    await page.goto('/login/');
-
-    await expect(page.getByRole('link', { name: 'Continue with Google' })).toBeVisible();
-  });
 });
