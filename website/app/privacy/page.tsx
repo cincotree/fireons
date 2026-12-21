@@ -114,7 +114,7 @@ export default function Privacy() {
 
             <div className="border-l-4 border-amber-500 pl-4">
               <h3 className="font-semibold text-gray-900 mb-1">Usage Information</h3>
-              <p className="text-gray-600">Basic analytics to improve our service (anonymized and aggregated).</p>
+              <p className="text-gray-600">Anonymous, aggregated usage counts to improve our service. See &quot;How We Measure Usage&quot; below.</p>
             </div>
           </div>
 
@@ -147,6 +147,20 @@ export default function Privacy() {
               </li>
             </ul>
           </div>
+
+          <h2 className="text-3xl font-bold text-gray-900 mb-6 mt-12">How We Measure Usage</h2>
+          <p className="text-gray-700 mb-4">
+            We use PostHog (EU cloud) to count visits and a few key actions on this website and in the app, such as which pages
+            are viewed, which calculator is used, whether a sign-up, statement upload or net worth view happened, and which
+            shared link or campaign brought you here.
+          </p>
+          <ul className="space-y-3 mb-8 text-gray-700 list-disc pl-6">
+            <li>We do not store anything on your device for this: no cookie and no local storage identifier. A visit is only counted, it is not followed across days or sites.</li>
+            <li>We do not keep your IP address or location, and we do not send your name, email, username, account numbers, balances, amounts, file names, search text or anything you type into calculators.</li>
+            <li>When you arrive through a link that carries a campaign label (such as utm_source or ref), we keep that label for the current tab only (session storage) so we can tell which campaign led to a sign-up. It is removed after you sign in.</li>
+            <li>We respect the Do Not Track and Global Privacy Control browser signals: when either is on, nothing is sent.</li>
+            <li>We do not measure the admin pages or the pages embedded on other websites.</li>
+          </ul>
 
           <h2 className="text-3xl font-bold text-gray-900 mb-6 mt-12">Working with Financial Professionals</h2>
           <p className="text-gray-700 mb-6">

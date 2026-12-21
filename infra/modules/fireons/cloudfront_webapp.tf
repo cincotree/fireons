@@ -81,7 +81,10 @@ resource "aws_cloudfront_response_headers_policy" "webapp" {
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data:",
         "font-src 'self' data:",
-        "connect-src 'self' ${var.enable_custom_domains ? "https://${var.api_domain}" : "https://*.cloudfront.net"}",
+        join(" ", concat(
+          ["connect-src 'self'", var.enable_custom_domains ? "https://${var.api_domain}" : "https://*.cloudfront.net"],
+          var.analytics_connect_src,
+        )),
         "frame-ancestors 'none'",
         "base-uri 'self'",
         "form-action 'self'",

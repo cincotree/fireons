@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ExternalLink,
   Globe,
@@ -21,6 +21,7 @@ import { NriBadge } from "@/components/NriBadge";
 import { RegistrationDetailsPanel } from "@/components/RegistrationDetailsPanel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { authFetch, getBaseHttpUrl } from "@/utils/api";
+import { track } from "@/utils/analytics";
 import { Facets, Registration, RegistrationPage } from "@/types/professionals";
 
 const PAGE_SIZE = 25;
@@ -134,6 +135,21 @@ export function ProfessionalDirectory() {
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [searchInput]);
+
+  const searchSeen = useRef(false);
+  useEffect(() => {
+    if (!searchSeen.current) {
+      searchSeen.current = true;
+      return;
+    }
+    const filtersUsed = [
+      stateFilter.length > 0 && "state",
+      cityFilter.length > 0 && "city",
+      nriFilter && "nri",
+    ].filter(Boolean);
+    if (!search && filtersUsed.length === 0) return;
+    track("professionals_searched", { has_query: search.length > 0, filters_used: filtersUsed.join(",") });
+  }, [search, stateFilter, cityFilter, nriFilter]);
 
   useEffect(() => {
     let cancelled = false;

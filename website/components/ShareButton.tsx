@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { shareOrCopy } from '@/lib/share';
+import { withCampaign } from '@/lib/analytics';
 
 interface ShareButtonProps {
   text: string;
@@ -12,7 +13,7 @@ export default function ShareButton({ text, buildUrl }: ShareButtonProps) {
   const [justCopied, setJustCopied] = useState(false);
 
   const handleClick = async () => {
-    const outcome = await shareOrCopy({ title: 'Fireons Calculator', text, url: buildUrl() });
+    const outcome = await shareOrCopy({ title: 'Fireons Calculator', text, url: withCampaign(buildUrl(), { ref: 'share' }) });
     if (outcome === 'copied') {
       setJustCopied(true);
       setTimeout(() => setJustCopied(false), 2000);

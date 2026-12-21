@@ -34,7 +34,8 @@ We use these service providers to run Fireons. They process your data only on ou
 - Anthropic, through OpenRouter, to read document text and extract figures. [Confirm: which model is active in production (OPENROUTER_MODEL); what is sent (full text or excerpts), whether it is retained or used for training under our agreement, location.]
 - Amazon Web Services, [region, currently Singapore], to host the application.
 - Neon, [region], to store the database.
-- [Any email, logging or analytics provider.]
+- [Any email or logging provider.]
+- PostHog (EU cloud), anonymous usage counts with no personal or financial data. Described on the website privacy page under "How We Measure Usage".
 
 Some of these are outside India. If you are outside India, your data also moves to and from where you live. [Add safeguards, for example contractual protections, once confirmed.] We do not sell your data and do not share it with advertisers, lenders, insurers or the professionals listed in our directory.
 

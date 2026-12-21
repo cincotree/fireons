@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import analytics
 import oauth_providers
 from app_config import AppSettings, get_app_settings
 from auth_utils import create_user_token
@@ -36,11 +37,12 @@ def _require_provider(provider: str, settings: AppSettings) -> None:
         raise HTTPException(status_code=404, detail="Unknown or disabled sign-in provider")
 
 
-def _sign_state(settings: AppSettings, provider: str, nonce: str) -> str:
+def _sign_state(settings: AppSettings, provider: str, nonce: str, campaign: dict[str, str]) -> str:
     claims = {
         "typ": STATE_TYPE,
         "provider": provider,
         "nonce": nonce,
+        "campaign": campaign,
         "exp": datetime.now(timezone.utc) + timedelta(minutes=STATE_MINUTES),
     }
     return jwt.encode(claims, settings.secret_key, algorithm=settings.algorithm)
@@ -77,11 +79,18 @@ async def list_providers(settings: AppSettings = Depends(get_app_settings)) -> d
 @router.get("/{provider}/login")
 async def start_login(
     provider: str,
+    utm_source: Optional[str] = None,
+    utm_medium: Optional[str] = None,
+    utm_campaign: Optional[str] = None,
+    ref: Optional[str] = None,
     settings: AppSettings = Depends(get_app_settings),
 ):
     _require_provider(provider, settings)
     nonce = secrets.token_urlsafe(24)
-    state = _sign_state(settings, provider, nonce)
+    campaign = analytics.clean_campaign(
+        {"utm_source": utm_source, "utm_medium": utm_medium, "utm_campaign": utm_campaign, "ref": ref}
+    )
+    state = _sign_state(settings, provider, nonce, campaign)
     response = RedirectResponse(oauth_providers.authorize_url(provider, settings, state), status_code=302)
     response.set_cookie(
         NONCE_COOKIE,
@@ -95,14 +104,14 @@ async def start_login(
     return response
 
 
-async def _resolve_user(session: AsyncSession, profile: OAuthProfile) -> User | str:
+async def _resolve_user(session: AsyncSession, profile: OAuthProfile) -> tuple[User, bool] | str:
     identity = await session.scalar(
         select(OAuthIdentity).where(
             OAuthIdentity.provider == profile.provider, OAuthIdentity.provider_user_id == profile.subject
         )
     )
     if identity is not None:
-        return await session.get(User, identity.user_id)
+        return await session.get(User, identity.user_id), False
 
     trusted_email = profile.email if profile.email and profile.email_verified else None
     if profile.email:
@@ -112,7 +121,7 @@ async def _resolve_user(session: AsyncSession, profile: OAuthProfile) -> User | 
                 return "email_unverified"
             session.add(OAuthIdentity(user_id=existing.id, provider=profile.provider, provider_user_id=profile.subject))
             await session.commit()
-            return existing
+            return existing, False
 
     user = User(
         email=trusted_email,
@@ -124,7 +133,7 @@ async def _resolve_user(session: AsyncSession, profile: OAuthProfile) -> User | 
     await session.flush()
     session.add(OAuthIdentity(user_id=user.id, provider=profile.provider, provider_user_id=profile.subject))
     await session.commit()
-    return user
+    return user, True
 
 
 @router.get("/{provider}/callback")
@@ -147,18 +156,29 @@ async def finish_login(
         or not cookie_nonce
         or not secrets.compare_digest(str(claims.get("nonce", "")), cookie_nonce)
     ):
+        await analytics.capture("login_failed", {"provider": provider, "reason": "state_invalid"}, request)
         return _failure(settings, "state_invalid")
     if error or not code:
+        await analytics.capture("login_failed", {"provider": provider, "reason": "provider_denied"}, request)
         return _failure(settings, "provider_denied")
     try:
         profile = await oauth_providers.fetch_profile(provider, settings, code, http_client)
     except OAuthError:
+        await analytics.capture("login_failed", {"provider": provider, "reason": "provider_failed"}, request)
         return _failure(settings, "provider_failed")
     try:
         outcome = await _resolve_user(session, profile)
     except IntegrityError:
         await session.rollback()
+        await analytics.capture("login_failed", {"provider": provider, "reason": "provider_failed"}, request)
         return _failure(settings, "provider_failed")
     if isinstance(outcome, str):
+        await analytics.capture("login_failed", {"provider": provider, "reason": outcome}, request)
         return _failure(settings, outcome)
-    return _success(settings, outcome)
+    user, created = outcome
+    if created:
+        campaign = analytics.clean_campaign(claims.get("campaign") or {})
+        await analytics.capture("sign_up", {"provider": provider, **campaign}, request)
+    else:
+        await analytics.capture("login", {"provider": provider}, request)
+    return _success(settings, user)
