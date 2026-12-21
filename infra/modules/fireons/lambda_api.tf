@@ -85,6 +85,20 @@ resource "aws_cloudwatch_log_group" "api" {
   retention_in_days = 14
 }
 
+resource "aws_cloudwatch_log_metric_filter" "api_5xx" {
+  name           = "${local.api_function}-5xx"
+  log_group_name = aws_cloudwatch_log_group.api.name
+  pattern        = "{ $.message = \"request\" && $.status >= 500 }"
+
+  metric_transformation {
+    name          = "Api5xxResponses"
+    namespace     = "${var.project}/${var.environment}"
+    value         = "1"
+    default_value = "0"
+    unit          = "Count"
+  }
+}
+
 resource "aws_lambda_function" "api" {
   function_name                  = local.api_function
   role                           = aws_iam_role.api.arn

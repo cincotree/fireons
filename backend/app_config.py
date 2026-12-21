@@ -9,6 +9,7 @@ from secrets_source import SecretsManagerSettings
 class AppSettings(SecretsManagerSettings):
     secret_key: str = Field(min_length=1)
     algorithm: str = "HS256"
+    log_level: str = "INFO"
     access_token_expire_minutes: int = 30
     session_max_days: int = 7
     cors_origins: str = "http://localhost:3000,http://localhost:3020"
