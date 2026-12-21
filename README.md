@@ -120,6 +120,20 @@ docker run -p 3000:3000 fireons/frontend
 
 See [infra/README.md](infra/README.md) for deploying the AWS infrastructure.
 
+### Viewing logs
+
+Locally, the API prints one JSON object per line to the terminal where `make backend` runs. Set `LOG_LEVEL` in `backend/.env` (default `INFO`) to change the level, and pipe the output through `jq` for a readable view.
+
+In production the logs are in CloudWatch Logs, region `ap-southeast-1`, kept for 14 days. With AWS credentials for the production account:
+
+```bash
+aws logs tail /aws/lambda/fireons-production-api --follow --region ap-southeast-1
+aws logs tail /ecs/fireons-production-jobs --since 1h --region ap-southeast-1
+aws logs filter-log-events --log-group-name /aws/lambda/fireons-production-api --filter-pattern '{ $.status >= 500 }' --region ap-southeast-1
+```
+
+The first is the API, the second the background jobs, and the third shows only 5xx responses. The same logs can be searched in the CloudWatch console under Logs, then Log Insights. Details, a Log Insights query and the 5xx metric are in [infra/README.md](infra/README.md#logs-and-the-5xx-metric).
+
 ### Professionals directory data
 
 The `/professionals` directory is filled from your machine, not from AWS. No scheduled job runs in production; exchange rates are fetched on demand. Details are in [docs/professionals-data.md](docs/professionals-data.md).
