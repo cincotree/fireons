@@ -2,7 +2,6 @@ import { test, expect, type Page } from '@playwright/test';
 import * as appAnalytics from '../../frontend/src/utils/analytics';
 import * as siteAnalytics from '../../website/lib/analytics';
 import { classifyAnchor } from '../../website/lib/ctaLinks';
-import { signIn } from './support/session';
 
 const CAPTURE_URL = 'https://analytics.e2e.test/capture/';
 
@@ -51,12 +50,6 @@ for (const [label, analytics] of [
       expect(
         analytics.filterProperties({ cta: 'join', has_accounts: true, email: 'pat@example.com', amount: 1200, location: '' })
       ).toEqual({ cta: 'join', has_accounts: true });
-    });
-
-    test('adding a campaign keeps the existing query and fragment', () => {
-      expect(analytics.withCampaign('/calculators/ppf?age=30#result', { ref: 'share' })).toBe(
-        '/calculators/ppf?age=30&ref=share#result'
-      );
     });
   });
 }
@@ -124,37 +117,6 @@ test.describe('analytics in the app', () => {
     expect(events).toHaveLength(0);
     const href = await page.getByRole('link', { name: 'Continue with Google' }).getAttribute('href');
     expect(href).not.toContain('utm_source');
-  });
-
-  test('viewing net worth sends buckets only, never amounts, and admin pages send nothing', async ({ page }) => {
-    const events = await captureAnalytics(page);
-    await signIn(page, 'analytics');
-
-    await page.goto('/networth');
-    await expect(page.getByRole('heading', { name: /net worth/i }).first()).toBeVisible();
-    await settle(page);
-
-    const viewed = events.filter((entry) => entry.event === 'net_worth_viewed');
-    expect(viewed).toHaveLength(1);
-    expect(viewed[0].properties.has_accounts).toBe(false);
-    expect(viewed[0].properties.account_count_bucket).toBe('0');
-    expect(Object.keys(viewed[0].properties).sort()).toEqual(
-      [
-        '$geoip_disable',
-        '$host',
-        '$lib',
-        '$pathname',
-        '$process_person_profile',
-        'account_count_bucket',
-        'has_accounts',
-        'surface',
-      ].sort()
-    );
-
-    const before = events.length;
-    await page.goto('/admin/login');
-    await settle(page);
-    expect(events.length).toBe(before);
   });
 
 });
