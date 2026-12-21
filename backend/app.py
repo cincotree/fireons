@@ -15,6 +15,7 @@ from api.health_api import router as health_router
 from api.jobs_api import router as jobs_router
 from api.ingestion_disabled_api import router as ingestion_disabled_router
 from app_config import AppSettings, get_app_settings
+from logging_config import configure_logging, log_requests
 
 
 async def rewrite_api_path(request: Request, call_next: Callable[[Request], Awaitable[Response]]):
@@ -30,6 +31,7 @@ async def rewrite_api_path(request: Request, call_next: Callable[[Request], Awai
 
 def create_app(settings: AppSettings | None = None) -> FastAPI:
     settings = settings or get_app_settings()
+    configure_logging(settings.log_level)
 
     app = FastAPI()
 
@@ -41,6 +43,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
         allow_headers=["*"],
     )
     app.middleware("http")(rewrite_api_path)
+    app.middleware("http")(log_requests)
 
     app.include_router(auth_router)
     app.include_router(oauth_router)

@@ -76,6 +76,15 @@ Jobs run as on-demand Fargate tasks, so idle cost is the ECR storage only. Excha
 - Add a job by registering it in `backend/jobs/registry.py`, and add a `scheduled_jobs` entry if it is periodic.
 - Today the only job is `exchange_rate_sync`, an on-demand refresh of today's rates. The registry scrapers and enrichment are run locally, see [docs/professionals-data.md](../docs/professionals-data.md).
 
+## Logs and the 5xx metric
+
+- The API Lambda logs to `/aws/lambda/fireons-production-api` and the jobs task to `/ecs/fireons-production-jobs` (region `ap-southeast-1`, 14 days retention). Tail them with `aws logs tail <group> --follow --region ap-southeast-1`.
+- The API writes one JSON object per line to stdout (`backend/logging_config.py`) with `timestamp`, `level`, `logger`, `message` and any extra fields, plus `exception` for tracebacks. uvicorn's own logs use the same format. The level comes from `LOG_LEVEL` (default `INFO`). The jobs runner still uses plain text logging.
+- Every request except a successful `/health` writes a line with `"message": "request"`, `method`, `path`, `status` and `duration_ms`. An unhandled exception is logged with `status` 500 and `error` set to the exception class, and its traceback comes from uvicorn in a separate line. The query string is never logged, because it can hold OAuth codes.
+- Log Insights example, 5xx responses by path: `fields @timestamp, path, status, error | filter message = "request" and status >= 500 | sort @timestamp desc`.
+- A metric filter on the API log group counts those responses as `Api5xxResponses` in the `fireons/production` CloudWatch namespace. It only sees responses the app logged. A Lambda timeout, out of memory error or crash before the app answers is not counted there: use the Lambda `Errors` and `Throttles` metrics for those.
+- There is no alarm or notification yet. Creating one needs a decision on where alerts go (an SNS topic with an email or chat subscription).
+
 ## Which version is deployed
 
 Every build records its git commit.

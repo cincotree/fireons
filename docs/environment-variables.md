@@ -31,6 +31,7 @@ Defaults are in `app_config.py`, `database/config.py`, `ingestion/config.py`, `j
 | `APP_ENV` | unset | When set (for example `production`), missing settings are read from the AWS secret `fireons/<APP_ENV>`. Also names the Fargate jobs. Unset locally. |
 | `TESTING` | unset | `true` loads `.env.test` and turns the exchange rate sync off. Set by the e2e scripts. |
 | `ALGORITHM` | `HS256` | JWT algorithm. |
+| `LOG_LEVEL` | `INFO` | Level of the JSON logs the API writes to stdout (`DEBUG`, `INFO`, `WARNING`, `ERROR`). An unknown value falls back to `INFO`. Production sends stdout to CloudWatch. |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | Lifetime of a token. |
 | `SESSION_MAX_DAYS` | `7` | Longest a session can be refreshed before the user must sign in again. |
 | `CORS_ORIGINS` | `http://localhost:3000,http://localhost:3020` | Comma-separated allowed origins. |

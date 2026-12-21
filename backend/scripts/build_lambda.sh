@@ -17,7 +17,7 @@ uv pip install \
   --no-compile \
   -r build/requirements.txt
 
-cp app.py app_config.py auth_utils.py build_info.py consent.py oauth_providers.py secrets_source.py usernames.py run.sh build/package/
+cp app.py app_config.py auth_utils.py build_info.py consent.py logging_config.py oauth_providers.py secrets_source.py usernames.py run.sh build/package/
 cp -R api database fire_health ingestion jobs scraping build/package/
 
 COMMIT="$(git rev-parse HEAD)"
