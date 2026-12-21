@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { chooseCurrency } from './support/currency';
 import { createUserToken, signIn } from './support/session';
 import { addAccount, openBalanceSheet, openNetWorth } from './support/networth';
+import { captureAnalytics } from './support/analytics';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8020';
 
@@ -32,6 +33,7 @@ test.describe('Net worth page', () => {
   });
 
   test('an asset added on the balance sheet shows on both tabs', async ({ page }) => {
+    const events = await captureAnalytics(page);
     const stamp = Date.now();
     const name = `Checking${stamp}`;
     const category = `Bank${stamp}`;
@@ -51,6 +53,13 @@ test.describe('Net worth page', () => {
     await expect(page.getByTestId('networth-value')).toHaveText('$10,000');
     await expect(page.getByTestId('total-assets')).toHaveText('$10,000');
     await expect(page.getByRole('button', { name: new RegExp(`^${category}, \\$10K`) })).toBeVisible();
+
+    const added = events.filter((entry) => entry.event === 'account_added');
+    expect(added).toHaveLength(1);
+    expect(added[0].properties.account_type).toBe('Assets');
+    for (const secret of [name, category, '10000', '1234']) {
+      expect(JSON.stringify(events)).not.toContain(secret);
+    }
   });
 
   test('a liability makes net worth negative and shows as owed', async ({ page }) => {
@@ -184,6 +193,13 @@ test.describe('Net worth page', () => {
   });
 
   test('with no accounts the overview offers to import statements or add accounts by hand', async ({ page }) => {
+    const events = await captureAnalytics(page);
+    await page.reload();
+    await expect(page.getByTestId('networth-empty')).toBeVisible();
+    const viewed = events.filter((entry) => entry.event === 'net_worth_viewed');
+    expect(viewed).toHaveLength(1);
+    expect(viewed[0].properties).toMatchObject({ has_accounts: false, account_count_bucket: '0' });
+
     await expect(page.getByTestId('display-currency-select')).toContainText('INR');
     await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
     const empty = page.getByTestId('networth-empty');

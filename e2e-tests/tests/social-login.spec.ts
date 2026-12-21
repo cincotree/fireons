@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { BACKEND_URL, createUserToken } from './support/session';
+import { captureAnalytics } from './support/analytics';
 
 test.describe('Sign in with Google or Reddit, and the directory behind login', () => {
   test('the directory redirects signed-out visitors to login', async ({ page }) => {
@@ -29,11 +30,21 @@ test.describe('Sign in with Google or Reddit, and the directory behind login', (
   });
 
   test('the join page is open to everyone and ignores an old invite link', async ({ page }) => {
-    await page.goto('/register?invite=old-code');
+    const events = await captureAnalytics(page);
+    await page.goto('/register?invite=old-code&utm_source=Reddit&ref=bad%20value#token=secret123');
 
     await expect(page.getByRole('heading', { name: 'Join Fireons' })).toBeVisible();
     await expect(page.getByLabel(/Invite code/i)).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Continue with Google' })).not.toHaveAttribute('href', /invite/);
+    const google = page.getByRole('link', { name: 'Continue with Google' });
+    await expect(google).not.toHaveAttribute('href', /invite/);
+    await expect(google).toHaveAttribute('href', /utm_source=reddit/);
+    await expect(google).not.toHaveAttribute('href', /ref=/);
+
+    await expect.poll(() => events.filter((entry) => entry.event === '$pageview').length).toBe(1);
+    expect(events[0].properties).toMatchObject({ path: '/register/', utm_source: 'reddit' });
+    for (const secret of ['old-code', 'bad value', 'secret123']) {
+      expect(JSON.stringify(events)).not.toContain(secret);
+    }
   });
 
   test('an old invite_required error link shows the generic sign-in failure', async ({ page }) => {

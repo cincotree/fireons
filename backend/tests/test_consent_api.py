@@ -87,7 +87,7 @@ class TestConsentStatus:
 @pytest.mark.asyncio
 class TestGrantConsent:
     async def test_grant_is_recorded_with_version_and_country(
-        self, client: AsyncClient, headers: dict, session: AsyncSession, member: User
+        self, client: AsyncClient, headers: dict, session: AsyncSession, member: User, analytics_sent: list
     ):
         response = await client.post(URL, json=grant_body(country="us"), headers=headers)
 
@@ -99,6 +99,8 @@ class TestGrantConsent:
             (NET_WORTH_PURPOSE, True, NET_WORTH_NOTICE_VERSION, "US")
         ]
         assert (await client.get(URL, headers=headers)).json()["granted"] is True
+        assert [p["event"] for p in analytics_sent] == ["net_worth_consent_granted"]
+        assert "country" not in analytics_sent[0]["properties"]
 
     async def test_age_must_be_confirmed(
         self, client: AsyncClient, headers: dict, session: AsyncSession, member: User
@@ -196,7 +198,7 @@ class TestGate:
 @pytest.mark.asyncio
 class TestWithdrawal:
     async def test_withdrawal_erases_net_worth_data_and_logs_it(
-        self, client: AsyncClient, headers: dict, session: AsyncSession, member: User
+        self, client: AsyncClient, headers: dict, session: AsyncSession, member: User, analytics_sent: list
     ):
         await client.post(URL, json=grant_body(country="GB"), headers=headers)
         account = await AccountRepository(session).create(
@@ -216,6 +218,7 @@ class TestWithdrawal:
         assert (await session.scalars(select(Account).where(Account.user_id == member.id))).all() == []
         assert (await session.scalars(select(IngestionRun).where(IngestionRun.user_id == member.id))).all() == []
         assert [(r.granted, r.country) for r in await records(session, member)] == [(True, "GB"), (False, "GB")]
+        assert [p["event"] for p in analytics_sent] == ["net_worth_consent_granted", "net_worth_consent_withdrawn"]
 
     async def test_withdrawal_only_touches_the_callers_data(
         self, client: AsyncClient, headers: dict, session: AsyncSession

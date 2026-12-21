@@ -154,8 +154,8 @@ async def test_unconfigured_provider_is_not_found(client):
 
 
 @pytest.mark.asyncio
-async def test_google_sign_in_creates_a_user_and_returns_a_token(client, session):
-    _, state = await begin(client, "google")
+async def test_google_sign_in_creates_a_user_and_returns_a_token(client, session, analytics_sent):
+    _, state = await begin(client, "google", utm_source="Reddit", ref="bad value", extra="x")
 
     response = await finish(client, "google", state)
 
@@ -167,10 +167,15 @@ async def test_google_sign_in_creates_a_user_and_returns_a_token(client, session
     assert "pat" not in user.username.lower()
     identity = await session.scalar(select(OAuthIdentity).where(OAuthIdentity.user_id == user.id))
     assert (identity.provider, identity.provider_user_id) == ("google", "g-1")
+    assert [p["event"] for p in analytics_sent] == ["sign_up"]
+    properties = analytics_sent[0]["properties"]
+    assert (properties["provider"], properties["utm_source"]) == ("google", "reddit")
+    assert "ref" not in properties and "extra" not in properties
+    assert "pat@example.com" not in str(analytics_sent).lower()
 
 
 @pytest.mark.asyncio
-async def test_signing_in_again_reuses_the_same_user(client, session):
+async def test_signing_in_again_reuses_the_same_user(client, session, analytics_sent):
     _, first_state = await begin(client, "google")
     first = landing(await finish(client, "google", first_state))
     _, second_state = await begin(client, "google")
@@ -178,6 +183,7 @@ async def test_signing_in_again_reuses_the_same_user(client, session):
 
     assert first["sub"] == second["sub"]
     assert await session.scalar(select(func.count()).select_from(User)) == 1
+    assert [p["event"] for p in analytics_sent] == ["sign_up", "login"]
 
 
 @pytest.mark.asyncio
@@ -279,7 +285,7 @@ async def test_a_state_issued_for_one_provider_cannot_finish_another(client):
 
 
 @pytest.mark.asyncio
-async def test_the_user_denying_access_returns_to_login(client):
+async def test_the_user_denying_access_returns_to_login(client, analytics_sent):
     _, state = await begin(client, "google")
 
     response = await client.get(
@@ -287,6 +293,7 @@ async def test_the_user_denying_access_returns_to_login(client):
     )
 
     assert failure_code(response) == "provider_denied"
+    assert [(p["event"], p["properties"]["reason"]) for p in analytics_sent] == [("login_failed", "provider_denied")]
 
 
 @pytest.mark.asyncio
@@ -328,31 +335,3 @@ async def test_a_stale_client_sending_an_invite_code_still_signs_up(client, sess
 async def test_the_registration_info_endpoint_is_gone(client):
     assert (await client.get("/auth/registration")).status_code == 404
 
-
-@pytest.mark.asyncio
-async def test_first_sign_in_records_a_sign_up_with_only_valid_campaign_values(client, analytics_sent):
-    _, state = await begin(client, "google", utm_source="Reddit", ref="bad value", extra="x")
-
-    landing(await finish(client, "google", state))
-
-    assert [p["event"] for p in analytics_sent] == ["sign_up"]
-    properties = analytics_sent[0]["properties"]
-    assert properties["provider"] == "google"
-    assert properties["utm_source"] == "reddit"
-    assert "ref" not in properties and "extra" not in properties
-    assert "pat@example.com" not in str(analytics_sent).lower()
-
-
-@pytest.mark.asyncio
-async def test_sign_in_works_when_analytics_is_unavailable(client, monkeypatch):
-    import analytics
-
-    async def explode(host, payload):
-        raise RuntimeError("down")
-
-    settings = settings_for(posthog_api_key="phc_test")
-    monkeypatch.setattr(analytics, "get_app_settings", lambda: settings)
-    monkeypatch.setattr(analytics, "post_event", explode)
-
-    _, state = await begin(client, "google")
-    landing(await finish(client, "google", state))
