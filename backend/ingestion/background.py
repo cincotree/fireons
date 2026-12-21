@@ -1,8 +1,10 @@
 import asyncio
 import shutil
+import time
 from decimal import Decimal
 from pathlib import Path
 
+import analytics
 from database.repository import IngestionRunRepository
 from database.session import session_context
 from ingestion.persistence import load_current_networth, persist_networth
@@ -16,7 +18,9 @@ async def run_ingestion(
     password: str | None,
     reporting_currency: str,
     passwords: dict[str, str] | None = None,
+    analytics_opted_out: bool = False,
 ) -> None:
+    started = time.monotonic()
     try:
         async with session_context() as session:
             await IngestionRunRepository(session).mark_processing(run_id)
@@ -44,9 +48,22 @@ async def run_ingestion(
                     else None
                 ),
             )
+        if not analytics_opted_out:
+            await analytics.capture(
+                "statement_ingestion_finished",
+                {
+                    "status": "partial" if warnings else "succeeded",
+                    "duration_bucket_s": analytics.duration_bucket_s(time.monotonic() - started),
+                },
+            )
     except Exception as exc:
         async with session_context() as session:
             await IngestionRunRepository(session).mark_failed(run_id, str(exc))
+        if not analytics_opted_out:
+            await analytics.capture(
+                "statement_ingestion_finished",
+                {"status": "failed", "duration_bucket_s": analytics.duration_bucket_s(time.monotonic() - started)},
+            )
     finally:
         # All of one run's files share one per-request temp directory (see
         # api/ingestion_api.py) — remove it wholesale rather than unlinking each

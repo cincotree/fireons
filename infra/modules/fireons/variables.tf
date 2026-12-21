@@ -27,6 +27,11 @@ variable "api_domain" {
   type = string
 }
 
+variable "analytics_connect_src" {
+  type    = list(string)
+  default = ["https://eu.i.posthog.com"]
+}
+
 variable "enable_custom_domains" {
   type    = bool
   default = false

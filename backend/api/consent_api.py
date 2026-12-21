@@ -1,11 +1,12 @@
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import analytics
 from api.auth_api import get_current_user
 from consent import (
     NET_WORTH_NOTICE_VERSION,
@@ -69,6 +70,7 @@ async def get_net_worth_consent(
 @router.post("/net-worth", response_model=ConsentStatus)
 async def grant_net_worth_consent(
     body: ConsentGrant,
+    request: Request,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
@@ -87,11 +89,13 @@ async def grant_net_worth_consent(
         )
     )
     await session.commit()
+    await analytics.capture("net_worth_consent_granted", {"notice_version": body.notice_version}, request)
     return await _status(session, current_user.id)
 
 
 @router.delete("/net-worth", response_model=ConsentWithdrawal)
 async def withdraw_net_worth_consent(
+    request: Request,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
@@ -113,6 +117,7 @@ async def withdraw_net_worth_consent(
         )
     )
     await session.commit()
+    await analytics.capture("net_worth_consent_withdrawn", request=request)
     status = await _status(session, current_user.id)
     return ConsentWithdrawal(
         **status.model_dump(),

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
+import { clearStoredCampaign } from "@/utils/analytics";
 
 export default function AuthCallbackPage() {
   const { completeLogin } = useAuth();
@@ -12,6 +13,7 @@ export default function AuthCallbackPage() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
+    clearStoredCampaign();
     const token = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("token");
     window.history.replaceState(null, "", window.location.pathname);
     if (!token) {

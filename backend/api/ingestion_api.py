@@ -6,11 +6,12 @@ from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel
 from pypdf import PasswordType, PdfReader
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import analytics
 from api.auth_api import get_current_user
 from api.consent_api import require_net_worth_consent
 from database.models import User
@@ -89,6 +90,7 @@ async def check_statements(
 
 @router.post("/ingestion/upload", response_model=IngestionUploadResponse, status_code=202)
 async def upload_statements(
+    request: Request,
     background_tasks: BackgroundTasks,
     files: list[UploadFile] = File(...),
     passwords: str = Form("{}"),
@@ -115,6 +117,7 @@ async def upload_statements(
     # by filename, and it reads that key off Path.name, so the two need to match.
     tmpdir = Path(tempfile.mkdtemp())
     file_paths: list[Path] = []
+    total_bytes = 0
     try:
         for file in files:
             content = await file.read()
@@ -124,14 +127,26 @@ async def upload_statements(
             path = tmpdir / file.filename
             path.write_bytes(content)
             file_paths.append(path)
-    except HTTPException:
+            total_bytes += len(content)
+    except HTTPException as rejection:
         shutil.rmtree(tmpdir, ignore_errors=True)
+        reason = {413: "too_large", 429: "rate_limited"}.get(rejection.status_code)
+        if reason:
+            await analytics.capture("statement_upload_rejected", {"reason": reason}, request)
         raise
 
     run = await IngestionRunRepository(session).create(
         user_id=current_user.id, file_count=len(file_paths)
     )
     await session.commit()
+    await analytics.capture(
+        "statement_upload_attempted",
+        {
+            "file_count_bucket": analytics.file_count_bucket(len(file_paths)),
+            "size_bucket_mb": analytics.size_bucket_mb(total_bytes),
+        },
+        request,
+    )
 
     background_tasks.add_task(
         run_ingestion,
@@ -141,6 +156,7 @@ async def upload_statements(
         None,
         current_user.primary_currency,
         password_map,
+        analytics.is_opted_out(request),
     )
 
     return IngestionUploadResponse(run_id=run.id)

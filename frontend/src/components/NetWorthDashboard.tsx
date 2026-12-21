@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { Modal, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/modal";
 import { authFetch, getBaseHttpUrl } from "@/utils/api";
+import { categoryCountBucket, track } from "@/utils/analytics";
 import { useAuth } from "@/contexts/AuthContext";
 import { CurrencySelect } from "@/components/CurrencySelect";
 import { formatDigits, currencySymbol } from "@/utils/money";
@@ -106,6 +107,16 @@ export function NetWorthDashboard() {
     fetchAccounts();
   }, [fetchAccounts, version]);
 
+  const viewTracked = useRef(false);
+  useEffect(() => {
+    if (isLoading || error || viewTracked.current) return;
+    viewTracked.current = true;
+    track("net_worth_viewed", {
+      has_accounts: accounts.length > 0,
+      account_count_bucket: categoryCountBucket(accounts.length),
+    });
+  }, [isLoading, error, accounts.length]);
+
   useEffect(() => {
     let cancelled = false;
     const today = startOfToday();
@@ -192,6 +203,7 @@ export function NetWorthDashboard() {
         refresh();
         return await errorDetail(balance, "The account was added but its balance was not saved. Open it to set the balance.");
       }
+      track("account_added", { account_type: input.type, method: "manual" });
       const key = `${input.type}:${input.category}`;
       setOpenKeys((prev) => new Set(prev).add(key));
       setFreshAccountId(account.id);

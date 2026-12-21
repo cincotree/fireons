@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getBaseHttpUrl } from "@/utils/api";
+import { Campaign, parseCampaign, readStoredCampaign, storeCampaign, withCampaign } from "@/utils/analytics";
 
 const PROVIDERS = [
   { key: "google", label: "Continue with Google" },
@@ -46,6 +47,13 @@ export function useAuthProviders(): AuthProviders | null {
 }
 
 export function OAuthButtons({ providers }: { providers: AuthProviders | null }) {
+  const [campaign, setCampaign] = useState<Campaign>({});
+
+  useEffect(() => {
+    storeCampaign(parseCampaign(window.location.search));
+    setCampaign(readStoredCampaign());
+  }, []);
+
   const enabled = providers ?? {};
   const available = PROVIDERS.filter((provider) => enabled[provider.key]);
   if (available.length === 0) {
@@ -58,7 +66,7 @@ export function OAuthButtons({ providers }: { providers: AuthProviders | null })
         {available.map((provider) => (
           <a
             key={provider.key}
-            href={`${getBaseHttpUrl()}/api/auth/${provider.key}/login`}
+            href={withCampaign(`${getBaseHttpUrl()}/api/auth/${provider.key}/login`, campaign)}
             className="w-full flex items-center justify-center gap-3 py-2.5 px-4 border border-slate-300 rounded-lg bg-white text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 hover:border-slate-400 transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-cyan-500"
           >
             {provider.key === "google" && <GoogleIcon />}

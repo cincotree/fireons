@@ -187,3 +187,19 @@ def no_live_exchange_rate_lookup(monkeypatch):
         "get_exchange_rate_settings",
         lambda: ExchangeRateSettings(exchange_rate_lookup_enabled=False),
     )
+
+
+@pytest.fixture
+def analytics_sent(monkeypatch):
+    import analytics
+    from app_config import AppSettings
+
+    sent: list[dict] = []
+
+    async def record(host: str, payload: dict) -> None:
+        sent.append(payload)
+
+    settings = AppSettings(_env_file=None, secret_key="x", posthog_api_key="phc_test")
+    monkeypatch.setattr(analytics, "get_app_settings", lambda: settings)
+    monkeypatch.setattr(analytics, "post_event", record)
+    return sent

@@ -22,6 +22,9 @@ class AppSettings(SecretsManagerSettings):
     google_oauth_client_secret: str = ""
     reddit_oauth_client_id: str = ""
     reddit_oauth_client_secret: str = ""
+    analytics_enabled: bool = True
+    posthog_api_key: str = ""
+    posthog_host: str = "https://eu.i.posthog.com"
 
     class Config:
         env_file = ".env"

@@ -44,6 +44,7 @@
     {
       "files": [
         "src/utils/api.ts",
+        "src/utils/analytics.ts",
         "src/utils/adminApi.ts",
         "src/utils/session.ts",
         "src/contexts/AuthContext.tsx",

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Raleway } from "next/font/google";
 import "./globals.css";
+import AnalyticsTracker from "@/components/AnalyticsTracker";
 import SiteChrome from "@/components/SiteChrome";
 import { SITE_URL } from "@/lib/config";
 
@@ -41,6 +42,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={raleway.variable}>
       <body className="antialiased font-sans">
+        <AnalyticsTracker />
         <SiteChrome>{children}</SiteChrome>
       </body>
     </html>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AnalyticsTracker } from "@/components/AnalyticsTracker";
 import Navigation from "@/components/Navigation";
 import { AuthProvider } from "@/contexts/AuthContext";
 
@@ -25,6 +26,7 @@ export default function RootLayout({
         style={{ fontFamily: `${customFont.style.fontFamily}, "Dirham Sign"` }}
       >
         <AuthProvider>
+          <AnalyticsTracker />
           <Navigation />
           {children}
         </AuthProvider>

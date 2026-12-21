@@ -34,7 +34,7 @@ export default async function EmbedCalculatorPage({ params }: Props) {
         <Component />
         <div className="text-center mt-6">
           <a
-            href={`/calculators/${calculator.slug}`}
+            href={`/calculators/${calculator.slug}?ref=embed`}
             target="_blank"
             rel="noopener noreferrer"
             className="text-xs text-slate-400 hover:text-cyan-600 transition-colors"

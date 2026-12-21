@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { config, professionalParam } from '@/lib/config';
+import { track } from '@/lib/analytics';
 
 const WEB3FORMS_ENDPOINT = 'https://api.web3forms.com/submit';
 
@@ -43,6 +44,7 @@ export default function WaitlistForm() {
       });
       const result = await response.json();
       if (result.success) {
+        track('waitlist_submitted', { audience: isProfessional ? 'professional' : 'user' });
         setStatus('success');
       } else {
         setStatus('error');
