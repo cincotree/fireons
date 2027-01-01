@@ -4,15 +4,29 @@ import { useState } from "react";
 import { ChevronRight, Upload } from "lucide-react";
 import { currencySymbol, formatCompact, formatDigits, formatShortDate } from "@/utils/money";
 import { NetWorthChart, type ChartMode } from "./NetWorthChart";
-import { categoryValue, RANGES, type Group, type Point, type RangeKey, type Totals } from "./model";
+import {
+  categoryValue,
+  RANGES,
+  type Account,
+  type Group,
+  type Holding,
+  type Milestone,
+  type MonthChange,
+  type Point,
+  type RangeKey,
+  type Slice,
+  type Totals,
+} from "./model";
+import { MASK, useHideAmounts } from "./HideAmounts";
+import { Allocation, MonthlyGrid, StaleNotice, TopHoldings } from "./DashboardCards";
 
-export function changeLabel(group: Pick<Group, "type">, diff: number, currency: string) {
+export function changeLabel(group: Pick<Group, "type">, diff: number, currency: string, hidden = false) {
   if (Math.abs(diff) < 0.005) return { text: "No change", tone: "text-fj-muted" };
   if (group.type === "Assets") {
-    return { text: formatCompact(diff, currency, true), tone: diff >= 0 ? "text-fj-pos" : "text-fj-neg" };
+    return { text: hidden ? (diff >= 0 ? "Up" : "Down") : formatCompact(diff, currency, true), tone: diff >= 0 ? "text-fj-pos" : "text-fj-neg" };
   }
-  if (diff < 0) return { text: `${formatCompact(-diff, currency)} paid off`, tone: "text-fj-pos" };
-  return { text: `${formatCompact(diff, currency)} more owed`, tone: "text-fj-neg" };
+  if (diff < 0) return { text: hidden ? "Paid off" : `${formatCompact(-diff, currency)} paid off`, tone: "text-fj-pos" };
+  return { text: hidden ? "More owed" : `${formatCompact(diff, currency)} more owed`, tone: "text-fj-neg" };
 }
 
 function Pills<T extends string>({
@@ -66,6 +80,14 @@ interface NetWorthOverviewProps {
   onOpenCategory: (key: string) => void;
   onImport: () => void;
   onAddManually: () => void;
+  slices: Slice[];
+  untyped: Account[];
+  fundCategories: string[];
+  onPickType: (accountId: string, category: string) => Promise<string | null>;
+  holdings: Holding[];
+  months: MonthChange[];
+  stale: Account[];
+  milestones: Milestone[];
 }
 
 export function NetWorthOverview({
@@ -83,7 +105,16 @@ export function NetWorthOverview({
   onOpenCategory,
   onImport,
   onAddManually,
+  slices,
+  untyped,
+  fundCategories,
+  onPickType,
+  holdings,
+  months,
+  stale,
+  milestones,
 }: NetWorthOverviewProps) {
+  const { hidden } = useHideAmounts();
   const [mode, setMode] = useState<ChartMode>("line");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -107,7 +138,8 @@ export function NetWorthOverview({
   const headlineBase = selected ? categoryValue(base, selected.key) : base?.netWorth ?? 0;
   const diff = headline !== null && points.length > 1 ? headline - headlineBase : null;
   const pct = diff !== null && headlineBase !== 0 ? (diff / Math.abs(headlineBase)) * 100 : null;
-  const change = diff === null ? null : selected ? changeLabel(selected, diff, currency) : changeLabel({ type: "Assets" }, diff, currency);
+  const change =
+    diff === null ? null : selected ? changeLabel(selected, diff, currency, hidden) : changeLabel({ type: "Assets" }, diff, currency, hidden);
 
   const assetsNow = active ? active.assets : totals.assets;
   const liabilitiesNow = active ? active.liabilities : totals.liabilities;
@@ -164,8 +196,8 @@ export function NetWorthOverview({
   }
 
   return (
-    <div className="grid gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-      <section className="min-w-0" data-testid="networth-summary" aria-label={`Net worth in ${currency}`}>
+    <div className="grid gap-x-14 gap-y-9 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+      <section className="min-w-0 lg:col-start-1 lg:row-start-1" data-testid="networth-summary" aria-label={`Net worth in ${currency}`}>
         <div className="flex items-center justify-between gap-2 text-[13px] text-fj-muted">
           <span data-testid="networth-label">
             {selected ? `${selected.name}${selected.type === "Liabilities" ? ", amount owed" : ""}` : "Net worth"}
@@ -178,6 +210,8 @@ export function NetWorthOverview({
         >
           {headline === null ? (
             <span className="text-fj-muted">&mdash;</span>
+          ) : hidden ? (
+            <span aria-label="Amount hidden">{MASK}</span>
           ) : (
             <>
               <span className="mr-[3px] align-[0.32em] text-[0.48em] font-normal text-fj-muted">
@@ -192,8 +226,12 @@ export function NetWorthOverview({
           {change && base && (
             <>
               <span className={change.tone} data-testid="networth-change">
-                {change.text}
-                {pct !== null && ` (${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%)`}
+                {hidden && pct !== null
+                  ? `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`
+                  : <>
+                      {change.text}
+                      {pct !== null && ` (${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%)`}
+                    </>}
               </span>
               <span className="font-normal text-fj-muted">since {formatShortDate(base.date)}</span>
             </>
@@ -220,6 +258,7 @@ export function NetWorthOverview({
             currency={currency}
             hoverIndex={hoverIndex}
             onHover={setHoverIndex}
+            milestones={mode === "line" ? milestones : []}
           />
         )}
 
@@ -268,8 +307,7 @@ export function NetWorthOverview({
             <div className="min-w-0 pr-4 pt-4">
               <dt className="text-[13px] text-fj-muted">Assets</dt>
               <dd className="mt-1 whitespace-nowrap text-[19px] font-bold tracking-[-0.02em] tabular-nums" data-testid="total-assets">
-                {currencySymbol(currency)}
-                {formatDigits(assetsNow, currency)}
+                {hidden ? MASK : `${currencySymbol(currency)}${formatDigits(assetsNow, currency)}`}
               </dd>
             </div>
             <div className="min-w-0 border-l border-fj-line pl-6 pt-4">
@@ -278,8 +316,7 @@ export function NetWorthOverview({
                 className="mt-1 whitespace-nowrap text-[19px] font-bold tracking-[-0.02em] text-fj-neg tabular-nums"
                 data-testid="total-liabilities"
               >
-                {currencySymbol(currency)}
-                {formatDigits(liabilitiesNow, currency)}
+                {hidden ? MASK : `${currencySymbol(currency)}${formatDigits(liabilitiesNow, currency)}`}
               </dd>
             </div>
           </dl>
@@ -293,9 +330,19 @@ export function NetWorthOverview({
             {excludedCount} account(s) excluded: exchange rate unavailable for {currency}.
           </p>
         )}
+        <StaleNotice stale={stale} onImport={onImport} />
       </section>
 
-      <section className="min-w-0" data-testid="holdings-breakdown" aria-labelledby="where-it-sits">
+      <div className="flex min-w-0 flex-col gap-9 lg:col-start-2 lg:row-start-1">
+        <Allocation slices={slices} currency={currency} untyped={untyped} fundCategories={fundCategories} onPickType={onPickType} />
+        <TopHoldings holdings={holdings} currency={currency} />
+      </div>
+
+      <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+        <MonthlyGrid months={months} currency={currency} />
+      </div>
+
+      <section className="min-w-0 lg:col-start-2 lg:row-start-2" data-testid="holdings-breakdown" aria-labelledby="where-it-sits">
         <div className="mb-2.5 flex items-baseline justify-between gap-3">
           <h2 id="where-it-sits" className="text-[19px] font-bold tracking-[-0.035em]">
             Where it sits
@@ -306,23 +353,12 @@ export function NetWorthOverview({
           <p className="py-4 text-sm text-fj-muted">No asset data available. Add assets to see where your money sits.</p>
         ) : (
           <>
-            {mixTotal > 0 && (
-              <div className="mb-1.5 flex h-1.5 gap-[3px]" aria-hidden="true">
-                {assetGroups.map((g) => (
-                  <i
-                    key={g.key}
-                    className="block rounded-full transition-[width] duration-200"
-                    style={{ width: `${(Math.max(0, valueAt(g)) / mixTotal) * 100}%`, background: g.color }}
-                  />
-                ))}
-              </div>
-            )}
             <div>
               {groups.map((g) => {
                 const value = valueAt(g);
                 const isAsset = g.type === "Assets";
                 const d = points.length > 1 ? value - categoryValue(base, g.key) : null;
-                const cl = d === null ? null : changeLabel(g, d, currency);
+                const cl = d === null ? null : changeLabel(g, d, currency, hidden);
                 const shown = isAsset ? value : -value;
                 const sub = `${g.accounts.length} ${g.accounts.length === 1 ? "account" : "accounts"} · ${
                   isAsset ? `${mixTotal > 0 ? Math.round((value / mixTotal) * 100) : 0}% of assets` : "owed"
@@ -332,7 +368,7 @@ export function NetWorthOverview({
                     key={g.key}
                     type="button"
                     onClick={() => onOpenCategory(g.key)}
-                    aria-label={`${g.name}, ${formatCompact(shown, currency)}. Open on the balance sheet`}
+                    aria-label={`${g.name}, ${hidden ? sub : formatCompact(shown, currency)}. Open on the balance sheet`}
                     className="group grid w-full grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 border-t border-fj-line px-1.5 py-3 text-left first:border-t-0 hover:bg-fj-accent/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-fj-accent"
                   >
                     <i className="block h-2 w-2 rounded-full" style={{ background: g.color }} aria-hidden="true" />
@@ -341,7 +377,7 @@ export function NetWorthOverview({
                       <span className="text-xs text-fj-muted">{sub}</span>
                     </div>
                     <div className={`whitespace-nowrap text-right text-[14.5px] font-bold tabular-nums ${isAsset ? "" : "text-fj-neg"}`}>
-                      {formatCompact(shown, currency)}
+                      {hidden ? MASK : formatCompact(shown, currency)}
                       {cl && <small className={`block text-xs font-medium ${cl.tone}`}>{cl.text}</small>}
                     </div>
                     <ChevronRight

@@ -2,12 +2,11 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { formatCompact, formatShortDate } from "@/utils/money";
-import { categoryValue, type Group, type Point, type RangeKey } from "./model";
+import { categoryValue, type Group, type Milestone, type Point, type RangeKey } from "./model";
+import { useHideAmounts } from "./HideAmounts";
 
-const HEIGHT = 300;
 const PAD_TOP = 30;
 const PAD_BOTTOM = 40;
-const BASE = HEIGHT - 30;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export type ChartMode = "line" | "category";
@@ -23,6 +22,7 @@ interface NetWorthChartProps {
   currency: string;
   hoverIndex: number | null;
   onHover: (index: number | null) => void;
+  milestones?: Milestone[];
 }
 
 interface DotLabel {
@@ -60,7 +60,9 @@ export function NetWorthChart({
   currency,
   hoverIndex,
   onHover,
+  milestones = [],
 }: NetWorthChartProps) {
+  const { hidden } = useHideAmounts();
   const gradientId = useId().replace(/:/g, "");
   const svgRef = useRef<SVGSVGElement>(null);
   const [width, setWidth] = useState(0);
@@ -74,6 +76,8 @@ export function NetWorthChart({
   }, []);
 
   const W = width;
+  const HEIGHT = W > 0 && W < 520 ? 220 : 300;
+  const BASE = HEIGHT - 30;
   const t0 = start.getTime();
   const t1 = end.getTime();
   const x = (date: Date) => (t1 === t0 ? W : ((date.getTime() - t0) / (t1 - t0)) * W);
@@ -99,7 +103,15 @@ export function NetWorthChart({
   const ticks: { x: number; label: string | null }[] = [];
   if (W > 0) {
     const narrow = W < 520;
-    const every = range === "3M" ? 1 : range === "1Y" ? (narrow ? 4 : 2) : narrow ? 12 : W < 760 ? 6 : 4;
+    const years = (t1 - t0) / (365 * 86400000);
+    const every =
+      range === "3M"
+        ? 1
+        : range === "1Y" || (range === "All" && years <= 1.5)
+          ? narrow ? 4 : 2
+          : range === "All" && years > 4
+            ? 12
+            : narrow ? 12 : W < 760 ? 6 : 4;
     const edge = 105;
     const cursor = new Date(start.getFullYear(), start.getMonth() + 1, 1);
     while (cursor.getTime() < t1) {
@@ -123,7 +135,19 @@ export function NetWorthChart({
           const v = categoryValue(points[active], g.key);
           return { y: y(v), text: formatCompact(g.type === "Liabilities" ? -v : v, currency), color: g.color };
         });
-  const placed = placeLabels(labelItems, PAD_TOP, BASE);
+  const placed = hidden ? [] : placeLabels(labelItems, PAD_TOP, BASE);
+
+  const shownMilestones: (Milestone & { mx: number; my: number; showLabel: boolean })[] = [];
+  if (mode === "line" && W > 0) {
+    let lastLabelX = -Infinity;
+    milestones.forEach((m) => {
+      const mx = xs[m.index];
+      if (mx === undefined) return;
+      const showLabel = mx - lastLabelX > 96;
+      if (showLabel) lastLabelX = mx;
+      shownMilestones.push({ ...m, mx, my: y(points[m.index].netWorth), showLabel });
+    });
+  }
   const labelLeft = ax > W - 110;
   const labelX = labelLeft ? ax - 10 : ax + 10;
 
@@ -225,6 +249,28 @@ export function NetWorthChart({
                 </g>
               );
             })}
+
+          {shownMilestones.map((m) => {
+            const text = `${hidden ? "" : `${formatCompact(m.amount, currency).replace(".00", "")} · `}${MONTHS[m.date.getMonth()]} ${m.date.getFullYear()}`;
+            const anchor = m.mx < 60 ? "start" : m.mx > W - 60 ? "end" : "middle";
+            return (
+              <g key={m.amount} data-testid="milestone">
+                <line x1={m.mx} x2={m.mx} y1={m.my - 6} y2={m.my - 16} stroke="#C98612" strokeWidth={1} />
+                <circle cx={m.mx} cy={m.my} r={4} fill="#F2A114" stroke="#F7FDFE" strokeWidth={1.5} />
+                {m.showLabel && (
+                  <text
+                    x={m.mx}
+                    y={m.my - 21}
+                    textAnchor={anchor}
+                    className="fill-[#8A5A00] text-[11px] font-semibold tabular-nums"
+                    style={{ paintOrder: "stroke", stroke: "#F7FDFE", strokeWidth: 4, strokeLinejoin: "round" }}
+                  >
+                    {text}
+                  </text>
+                )}
+              </g>
+            );
+          })}
 
           {hovering && <line x1={ax} x2={ax} y1={PAD_TOP - 8} y2={BASE} stroke="#111B33" strokeOpacity={0.5} strokeWidth={1} />}
 

@@ -11,13 +11,21 @@ import { formatDigits, currencySymbol } from "@/utils/money";
 import { StatementImportFlow } from "@/components/StatementImportFlow";
 import { NetWorthOverview } from "@/components/networth/NetWorthOverview";
 import { BalanceSheet, type NewAccountInput } from "@/components/networth/BalanceSheet";
+import { HideAmountsProvider, HideAmountsToggle } from "@/components/networth/HideAmounts";
 import {
+  allocationOf,
   buildGroups,
   buildSeries,
   isoDate,
+  milestonesOf,
+  monthlyChanges,
+  parseIsoDate,
   rangeStart,
+  staleAccounts,
   startOfToday,
+  topHoldings,
   totalsOf,
+  untypedFunds,
   type Account,
   type HistoryResponse,
   type RangeKey,
@@ -37,6 +45,14 @@ async function errorDetail(response: Response, fallback: string) {
 }
 
 export function NetWorthDashboard() {
+  return (
+    <HideAmountsProvider>
+      <Dashboard />
+    </HideAmountsProvider>
+  );
+}
+
+function Dashboard() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -55,6 +71,7 @@ export function NetWorthDashboard() {
   const [toast, setToast] = useState<string | null>(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [startAdding, setStartAdding] = useState(false);
+  const [fundCategories, setFundCategories] = useState<string[]>([]);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>();
   const hasUnseenImportRef = useRef(false);
   const initialOpenApplied = useRef(false);
@@ -107,6 +124,13 @@ export function NetWorthDashboard() {
     fetchAccounts();
   }, [fetchAccounts, version]);
 
+  useEffect(() => {
+    authFetch(`${getBaseHttpUrl()}/api/fund-categories`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then(setFundCategories)
+      .catch(() => setFundCategories([]));
+  }, []);
+
   const viewTracked = useRef(false);
   useEffect(() => {
     if (isLoading || error || viewTracked.current) return;
@@ -149,13 +173,35 @@ export function NetWorthDashboard() {
   const groups = useMemo(() => buildGroups(accounts), [accounts]);
   const totals = useMemo(() => totalsOf(groups), [groups]);
   const today = startOfToday();
-  const start = rangeStart(range, today);
+  const firstLoaded = range === "All" && history?.data.length ? parseIsoDate(history.data[0].date) : null;
+  const start = range === "All" ? firstLoaded ?? rangeStart("1Y", today) : rangeStart(range, today);
   const points = useMemo(
     () => buildSeries(history, groups, totals, start, today),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [history, groups, totals, start.getTime(), today.getTime()]
   );
   const excludedCount = accounts.filter((a) => !a.rate_available).length;
+  const slices = useMemo(() => allocationOf(accounts), [accounts]);
+  const untyped = useMemo(() => untypedFunds(accounts), [accounts]);
+  const holdings = useMemo(() => topHoldings(accounts), [accounts]);
+  const stale = useMemo(() => staleAccounts(accounts), [accounts]);
+  const months = useMemo(() => monthlyChanges(yearHistory, totals), [yearHistory, totals]);
+  const milestones = useMemo(() => milestonesOf(points, currency), [points, currency]);
+
+  const pickFundType = async (accountId: string, category: string): Promise<string | null> => {
+    try {
+      const response = await authFetch(`${getBaseHttpUrl()}/api/fire-health/holdings/${accountId}/fund-category`, {
+        method: "PUT",
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ category }),
+      });
+      if (!response.ok) return await errorDetail(response, "Could not save the fund type. Try again.");
+      refresh();
+      return null;
+    } catch {
+      return "Could not reach Fireons. Check your connection and try again.";
+    }
+  };
 
   useEffect(() => {
     if (!initialOpenApplied.current && groups.length > 0) {
@@ -314,6 +360,7 @@ export function NetWorthDashboard() {
             onChange={setCurrency}
             className="min-w-[104px]"
           />
+          <HideAmountsToggle />
           <button
             type="button"
             onClick={() => setIsImportModalOpen(true)}
@@ -388,6 +435,14 @@ export function NetWorthDashboard() {
               setTab("balance-sheet");
               setStartAdding(true);
             }}
+            slices={slices}
+            untyped={untyped}
+            fundCategories={fundCategories}
+            onPickType={pickFundType}
+            holdings={holdings}
+            months={months}
+            stale={stale}
+            milestones={milestones}
           />
         )}
       </div>

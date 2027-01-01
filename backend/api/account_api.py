@@ -1,3 +1,5 @@
+import re
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,6 +13,8 @@ from jobs.exchange_rate_lookup import ensure_rates
 from database.repository import AccountRepository, BalanceRepository, ExchangeRateRepository
 from api.auth_api import get_current_user
 from api.consent_api import require_net_worth_consent
+from fire_health.fund_types import FUND_CATEGORIES
+from fire_health.portfolio import classify
 
 router = APIRouter(prefix="", tags=["accounts"])
 
@@ -35,9 +39,67 @@ class AccountResponse(BaseModel):
     balance_in_display_currency: Optional[Decimal] = None
     display_currency: Optional[str] = None
     rate_available: bool = True
+    balance_date: Optional[date_type] = None
+    asset_mix: Optional[dict[str, Decimal]] = None
 
     class Config:
         from_attributes = True
+
+
+CASH = "cash"
+RETIREMENT = "ret"
+OTHER = "other"
+UNKNOWN = "unknown"
+
+
+FUND = "fund"
+
+_CATEGORY_WORDS: list[tuple[tuple[str, ...], str]] = [
+    (("mutual fund", "mutual funds", "fund", "funds", "mf", "etf", "etfs"), FUND),
+    (("epf", "ppf", "nps", "pf", "eps", "retirement", "pension", "gratuity", "superannuation"), RETIREMENT),
+    (("fd", "fds", "fixed deposit", "fixed deposits", "deposit", "deposits", "bond", "bonds", "debt", "rd", "td"), "debt"),
+    (("bank", "banks", "savings", "cash", "wallet", "current account"), CASH),
+    (("gold", "silver", "sgb", "sgbs"), "gold"),
+    (("us stock", "us stocks", "us equity", "international", "foreign", "global"), "intl"),
+    (("stock", "stocks", "equity", "equities", "share", "shares", "demat"), "in"),
+    (("property", "properties", "real estate", "real_estate", "house", "home", "land", "flat", "plot", "reit", "reits"), "re"),
+    (("crypto", "bitcoin"), "crypto"),
+]
+
+
+def _category_guess(category: str) -> Optional[str]:
+    text = category.lower()
+    for words, asset_type in _CATEGORY_WORDS:
+        if any(re.search(rf"\b{re.escape(word)}\b", text) for word in words):
+            return asset_type
+    return None
+
+
+def _from_classification(found) -> dict[str, Decimal]:
+    if found.kind == "cash":
+        return {CASH: Decimal("1")}
+    if found.needs_type:
+        return {UNKNOWN: Decimal("1")}
+    return dict(found.parts)
+
+
+def _asset_mix(account) -> Optional[dict[str, Decimal]]:
+    if account.account_type != AccountType.ASSETS:
+        return None
+    segments = account.name.split(":")
+    found = classify(account.name, account.account_type.value, account.meta)
+    if found.kind != "not_counted":
+        return _from_classification(found)
+    lowered = [part.lower() for part in segments]
+    if lowered[1:3] == ["retirement", "eps"]:
+        return {RETIREMENT: Decimal("1")}
+    guess = _category_guess(segments[1]) if len(segments) > 2 else None
+    if guess == FUND:
+        fund = classify(f"Assets:Investment:MutualFund:{segments[-1]}", "Assets", account.meta)
+        return _from_classification(fund)
+    if guess is not None:
+        return {guess: Decimal("1")}
+    return {OTHER: Decimal("1")}
 
 
 class BalanceCreate(BaseModel):
@@ -120,13 +182,14 @@ async def list_accounts(
 
     balances = await balance_repo.get_latest_balances(user_id=current_user.id)
     balance_map = {
-        (entry.account_id, entry.currency): entry.amount
+        (entry.account_id, entry.currency): entry
         for entry in balances
     }
 
     response = []
     for account in accounts:
-        balance = balance_map.get((account.id, account.currency))
+        latest = balance_map.get((account.id, account.currency))
+        balance = latest.amount if latest is not None else None
 
         balance_in_display_currency = None
         rate_available = True
@@ -152,10 +215,17 @@ async def list_accounts(
             "balance_in_display_currency": balance_in_display_currency,
             "display_currency": display_currency,
             "rate_available": rate_available,
+            "balance_date": latest.date if latest is not None else None,
+            "asset_mix": _asset_mix(account),
         }
         response.append(AccountResponse(**account_dict))
 
     return response
+
+
+@router.get("/fund-categories", response_model=list[str])
+async def list_fund_categories(current_user: User = Depends(get_current_user)) -> list[str]:
+    return FUND_CATEGORIES
 
 
 @router.post("/accounts", response_model=AccountResponse)
