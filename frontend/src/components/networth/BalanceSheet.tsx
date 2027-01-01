@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Pencil, Plus } from "lucide-react";
 import { CurrencySelect } from "@/components/CurrencySelect";
-import { currencySymbol, formatDigits, formatMoney } from "@/utils/money";
+import { currencySymbol, formatDigits, formatMoney, formatShortDate } from "@/utils/money";
 import { changeLabel } from "./NetWorthOverview";
-import { accountLabel, displayValue, type Account, type Group, type GroupType, type Snapshot, type Totals } from "./model";
+import { accountLabel, displayValue, isStale, parseIsoDate, type Account, type Group, type GroupType, type Snapshot, type Totals } from "./model";
+import { MASK, useHideAmounts } from "./HideAmounts";
 
 const COLS = "grid grid-cols-[minmax(0,1fr)_96px_104px] sm:grid-cols-[minmax(0,1fr)_64px_120px_128px] gap-3";
 const HIDE_ON_PHONE = "hidden sm:block";
@@ -55,6 +56,8 @@ export function BalanceSheet({
   onStartedAdding,
 }: BalanceSheetProps) {
   const [form, setForm] = useState<{ type: GroupType; category: string } | null>(null);
+  const { hidden } = useHideAmounts();
+  const show = (value: number) => (hidden ? MASK : money(value, currency));
   const formRef = useRef<HTMLDivElement>(null);
   const flashRef = useRef<HTMLButtonElement>(null);
 
@@ -90,7 +93,7 @@ export function BalanceSheet({
     const isAsset = g.type === "Assets";
     const share = isAsset ? (totals.assets ? g.value / totals.assets : 0) : totals.liabilities ? g.value / totals.liabilities : 0;
     const prior = baseline?.categories?.[g.key];
-    const cl = prior === undefined ? null : changeLabel(g, g.value - prior, currency);
+    const cl = prior === undefined ? null : changeLabel(g, g.value - prior, currency, hidden);
     const panelId = `bs-${g.key.replace(/\W/g, "-")}`;
     return (
       <div key={g.key}>
@@ -115,15 +118,17 @@ export function BalanceSheet({
           </span>
           <span className={`${HIDE_ON_PHONE} text-right`}>{Math.round(share * 100)}%</span>
           <span className={`truncate text-right ${cl ? cl.tone : "font-medium text-fj-muted"}`}>{cl ? cl.text : "—"}</span>
-          <span className={`truncate text-right ${isAsset ? "" : "text-fj-neg"}`}>{money(g.value, currency)}</span>
+          <span className={`truncate text-right ${isAsset ? "" : "text-fj-neg"}`}>{show(g.value)}</span>
         </button>
         <div id={panelId} hidden={!open}>
           {g.accounts.map((account) => {
             const value = displayValue(account);
             const foreign = account.currency !== currency && account.balance !== null;
-            const original = foreign
-              ? `${formatMoney(Number(account.balance), account.currency)} ${account.currency}${value !== null ? ` (${money(value, currency)})` : ""}`
+            const original = foreign && !hidden
+              ? `${formatMoney(Number(account.balance), account.currency)} ${account.currency}${value !== null ? ` (${show(value)})` : ""}`
               : null;
+            const stale = isStale(account);
+            const updated = account.balance_date ? `Updated ${formatShortDate(parseIsoDate(account.balance_date))}` : null;
             const meta = [account.description, original]
               .filter(Boolean)
               .join(" · ");
@@ -142,6 +147,15 @@ export function BalanceSheet({
                   >
                     <span className="truncate">{accountLabel(account)}</span>
                     {meta && <small className="truncate text-xs text-fj-muted">{meta}</small>}
+                    {updated && (
+                      <small
+                        className={`text-xs ${stale ? "font-medium text-[#8A5A00]" : "truncate text-fj-muted"}`}
+                        data-testid="account-updated"
+                      >
+                        {updated}
+                        {stale ? " · over 90 days ago" : ""}
+                      </small>
+                    )}
                   </button>
                   <button
                     type="button"
@@ -163,7 +177,7 @@ export function BalanceSheet({
                       rate unavailable
                     </span>
                   ) : value !== null ? (
-                    money(value, currency)
+                    show(value)
                   ) : (
                     <span className="text-fj-muted">No balance</span>
                   )}
@@ -250,10 +264,10 @@ export function BalanceSheet({
             <div className={`${COLS} border-b-[3px] border-double border-fj-ink py-2.5 text-[15px] font-extrabold tabular-nums`}>
               <span>Total assets</span>
               <span className={`${HIDE_ON_PHONE} text-right`}>100%</span>
-              <span className={`text-right ${assetsChange === null ? "font-medium text-fj-muted" : changeLabel({ type: "Assets" }, assetsChange, currency).tone}`}>
-                {assetsChange === null ? "—" : changeLabel({ type: "Assets" }, assetsChange, currency).text}
+              <span className={`text-right ${assetsChange === null ? "font-medium text-fj-muted" : changeLabel({ type: "Assets" }, assetsChange, currency, hidden).tone}`}>
+                {assetsChange === null ? "—" : changeLabel({ type: "Assets" }, assetsChange, currency, hidden).text}
               </span>
-              <span className="text-right" data-testid="bs-total-assets">{money(totals.assets, currency)}</span>
+              <span className="text-right" data-testid="bs-total-assets">{show(totals.assets)}</span>
             </div>
           </div>
           <div className="min-w-0">
@@ -264,7 +278,7 @@ export function BalanceSheet({
               <span>Total liabilities</span>
               <span className={HIDE_ON_PHONE} />
               <span />
-              <span className="text-right text-fj-neg" data-testid="bs-total-liabilities">{money(totals.liabilities, currency)}</span>
+              <span className="text-right text-fj-neg" data-testid="bs-total-liabilities">{show(totals.liabilities)}</span>
             </div>
             <div
               className={`${COLS} -mx-[11px] mt-3.5 border border-fj-line bg-fj-wash px-2.5 py-2.5 text-sm font-bold tabular-nums`}
@@ -272,10 +286,10 @@ export function BalanceSheet({
             >
               <span>Net worth</span>
               <span className={HIDE_ON_PHONE} />
-              <span className={`text-right ${netWorthChange === null ? "font-medium text-fj-muted" : changeLabel({ type: "Assets" }, netWorthChange, currency).tone}`}>
-                {netWorthChange === null ? "—" : changeLabel({ type: "Assets" }, netWorthChange, currency).text}
+              <span className={`text-right ${netWorthChange === null ? "font-medium text-fj-muted" : changeLabel({ type: "Assets" }, netWorthChange, currency, hidden).tone}`}>
+                {netWorthChange === null ? "—" : changeLabel({ type: "Assets" }, netWorthChange, currency, hidden).text}
               </span>
-              <span className="text-right">{money(totals.netWorth, currency)}</span>
+              <span className="text-right">{show(totals.netWorth)}</span>
             </div>
           </div>
         </div>
